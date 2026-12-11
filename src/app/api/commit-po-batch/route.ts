@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { writeAuditLog, normalizeName, normalizeDepartment } from "@/lib/utils";
+import { writeAuditLog, normalizeName, normalizeDepartment, cleanItemDescription } from "@/lib/utils";
+import { generateSmartSupplierCode, formatStandardSupplierName } from "@/lib/format";
 import { notifyBatchPoImported } from "@/lib/notifications";
 
 export async function POST(req: NextRequest) {
@@ -12,35 +13,51 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { pos } = body;
+    const { pos: rawPos } = body;
 
-    if (!Array.isArray(pos) || pos.length === 0) {
+    if (!Array.isArray(rawPos) || rawPos.length === 0) {
       return NextResponse.json({ error: "Tidak ada data PO untuk disimpan" }, { status: 400 });
     }
+
+    // Urutkan kronologis dari poDate terlama ke terbaru agar ItemPriceHistory & lastUnitPrice akurat
+    const pos = [...rawPos].sort((a: any, b: any) => {
+      const da = a?.poDate ? new Date(a.poDate).getTime() : 0;
+      const db = b?.poDate ? new Date(b.poDate).getTime() : 0;
+      return (Number.isNaN(da) ? 0 : da) - (Number.isNaN(db) ? 0 : db);
+    });
 
     let createdPoCount = 0;
     let createdItemCount = 0;
     let createdSupCount = 0;
     let createdWhCount = 0;
+    let savedAliasCount = 0;
     let priceChanges = 0;
     const createdPoNumbers: string[] = [];
 
     await prisma.$transaction(async (tx) => {
       // Maps to prevent duplicate creation in the same batch run
       const supplierCache = new Map<string, string>(); // name.toLowerCase() -> supplierId
+      const supplierCurrencyMap = new Map<string, string>(); // supplierId -> currency
       const itemCache = new Map<string, { id: string; packageSize: number | null; packageUnit: string | null; unit: string | null; lastUnitPrice: number | null; updatedPkg?: boolean }>();
       const warehouseCache = new Map<string, string>();// name.toLowerCase() -> warehouseId
+      const aliasNormSet = new Set<string>();
 
       // Sets to track all used codes and ensure absolute uniqueness
       const usedSupCodes = new Set<string>();
       const usedItemCodes = new Set<string>();
       const usedWhCodes = new Set<string>();
 
-      // Load existing suppliers, items, warehouses into cache and code sets
+      // Load existing suppliers, items, warehouses, and aliases into cache and code sets
       const existingSups = await tx.supplier.findMany();
       for (const s of existingSups) {
         supplierCache.set(s.name.toLowerCase(), s.id);
+        supplierCurrencyMap.set(s.id, s.currency || "IDR");
         usedSupCodes.add(s.code.toUpperCase());
+      }
+
+      const existingAliases = await tx.itemAlias.findMany({ select: { aliasNorm: true } });
+      for (const al of existingAliases) {
+        aliasNormSet.add(al.aliasNorm);
       }
 
       const existingItems = await tx.item.findMany();
@@ -88,14 +105,20 @@ export async function POST(req: NextRequest) {
         });
         if (poExists) continue;
 
-        // 1. Resolve or Auto-Create Supplier
-        let finalSupplierId = group.matchedSupplierId;
-        const supName = (group.supplierName || group.suggestedSupplierName || "Supplier Baru").trim();
+        // 1. Resolve or Auto-Create Supplier (prioritaskan matchedSupplierId jika dikunci)
+        let finalSupplierId = group.matchedSupplierId || "";
+        const rawSupName = (group.supplierName || group.suggestedSupplierName || "Supplier Baru").trim();
+        const supName =
+          rawSupName === rawSupName.toUpperCase()
+            ? formatStandardSupplierName(rawSupName)
+            : rawSupName;
         const supNameKey = supName.toLowerCase();
 
-        if (supplierCache.has(supNameKey)) {
+        if (!finalSupplierId && supplierCache.has(supNameKey)) {
           finalSupplierId = supplierCache.get(supNameKey)!;
-          // Optionally update address/phone/contactPerson if empty
+        }
+
+        if (finalSupplierId) {
           if (group.supplierAddress || group.supplierPhone || group.supplierContactPerson) {
             await tx.supplier.update({
               where: { id: finalSupplierId },
@@ -106,8 +129,17 @@ export async function POST(req: NextRequest) {
               },
             });
           }
-        } else if (!finalSupplierId) {
-          const supCode = resolveUniqueCode(group.suggestedSupplierCode, "SUP-AUTO", usedSupCodes);
+        } else {
+          const reqSupCode = (group.suggestedSupplierCode || "").trim();
+          let supCode = reqSupCode;
+          if (!supCode || usedSupCodes.has(supCode.toUpperCase())) {
+            supCode = generateSmartSupplierCode(supName, usedSupCodes);
+          } else {
+            usedSupCodes.add(supCode.toUpperCase());
+          }
+          const newSupCurrency = ["IDR", "JPY", "USD"].includes(String(group.currency || "").toUpperCase())
+            ? String(group.currency).toUpperCase()
+            : "IDR";
           const newSup = await tx.supplier.create({
             data: {
               code: supCode,
@@ -115,11 +147,13 @@ export async function POST(req: NextRequest) {
               address: group.supplierAddress || null,
               phone: group.supplierPhone || null,
               contactPerson: group.supplierContactPerson || null,
+              currency: newSupCurrency,
               isActive: true,
             },
           });
           finalSupplierId = newSup.id;
           supplierCache.set(supNameKey, newSup.id);
+          supplierCurrencyMap.set(newSup.id, newSupCurrency);
           createdSupCount++;
         }
 
@@ -152,6 +186,7 @@ export async function POST(req: NextRequest) {
           packageUnit?: string | null;
           packageQty?: number | null;
           unitPrice: number;
+          notes?: string | null;
         }[] = [];
 
         for (const item of group.items) {
@@ -159,13 +194,14 @@ export async function POST(req: NextRequest) {
           if (!item.qty || Number(item.qty) <= 0) continue;
 
           let finalItemId = item.matchedItemId;
-          const itemName = (item.description || item.suggestedItemName || "Item Baru").trim();
-          const itemNameKey = normalizeName(itemName);
+          const rawExcelDesc = (item.description || "").trim();
+          const canonicalName = cleanItemDescription((item.suggestedItemName || rawExcelDesc || "Item Baru").trim());
+          const itemNameKey = normalizeName(canonicalName);
 
-          let masterItem = itemCache.get(itemNameKey);
+          let masterItem = finalItemId ? undefined : itemCache.get(itemNameKey);
 
           if (!masterItem && finalItemId) {
-            // If matched by id but not in cache yet, load it
+            // If matched by id, load from DB
             const dbItem = await tx.item.findUnique({ where: { id: finalItemId } });
             if (dbItem) {
               masterItem = {
@@ -175,12 +211,30 @@ export async function POST(req: NextRequest) {
                 unit: dbItem.unit,
                 lastUnitPrice: dbItem.lastUnitPrice ? Number(dbItem.lastUnitPrice) : null,
               };
-              itemCache.set(itemNameKey, masterItem);
+              itemCache.set(normalizeName(dbItem.name), masterItem);
             }
           }
 
           if (masterItem) {
             finalItemId = masterItem.id;
+            // Simpan alias jika user memetakan nama Excel ke Master Item
+            const aliasSourceText = ((item as any).saveAliasFromRaw || rawExcelDesc).trim();
+            const aliasNormKey = normalizeName(aliasSourceText);
+            if (aliasSourceText && aliasNormKey && !aliasNormSet.has(aliasNormKey)) {
+              const existingAl = await tx.itemAlias.findUnique({ where: { aliasNorm: aliasNormKey } });
+              if (!existingAl) {
+                await tx.itemAlias.create({
+                  data: {
+                    itemId: finalItemId,
+                    alias: aliasSourceText,
+                    aliasNorm: aliasNormKey,
+                    source: "PO_IMPORT",
+                  },
+                });
+                savedAliasCount++;
+              }
+              aliasNormSet.add(aliasNormKey);
+            }
             // Update packageUnit/packageSize di master jika belum terisi dan PO punya info konversi
             const pkgSizeFromPO = (item as any).packageSize as number | null | undefined;
             const pkgUnitFromPO = (item as any).packageUnit as string | null | undefined;
@@ -202,15 +256,23 @@ export async function POST(req: NextRequest) {
               masterItem.updatedPkg = true;
             }
           } else if (!finalItemId) {
-            // Auto-create new item (no Master Item match)
+            // Create new Master Item using user-confirmed canonical name
             const pkgSizeFromPO = (item as any).packageSize as number | null | undefined;
             const pkgUnitFromPO = (item as any).packageUnit as string | null | undefined;
+            const partNo = (item as any).partNo as string | null | undefined;
+            const mfr = (item as any).manufacturer as string | null | undefined;
+            const desc = [
+              partNo ? `Part No: ${partNo}` : null,
+              mfr ? `Manufacturer: ${mfr}` : null,
+            ].filter(Boolean).join(" | ");
+
             const itemCode = resolveUniqueCode(item.suggestedItemCode, "ITM-AUTO", usedItemCodes);
             const newItem = await tx.item.create({
               data: {
                 code: itemCode,
-                name: itemName,
-                unit: item.unit || "kg",
+                name: canonicalName,
+                description: desc || null,
+                unit: item.unit || (partNo || mfr ? "pcs" : "kg"),
                 packageUnit: pkgUnitFromPO || null,
                 packageSize: pkgSizeFromPO || null,
                 lastUnitPrice: item.unitPrice > 0 ? item.unitPrice : null,
@@ -222,12 +284,30 @@ export async function POST(req: NextRequest) {
               id: newItem.id,
               packageSize: pkgSizeFromPO || null,
               packageUnit: pkgUnitFromPO || null,
-              unit: item.unit || "kg",
+              unit: item.unit || (partNo || mfr ? "pcs" : "kg"),
               lastUnitPrice: item.unitPrice > 0 ? item.unitPrice : null,
               updatedPkg: true,
             };
             itemCache.set(itemNameKey, masterItem);
             createdItemCount++;
+
+            // Jika nama mentah Excel berbeda dengan nama standar yang dipilih user, simpan ke ItemAlias
+            const rawNormKey = normalizeName(rawExcelDesc);
+            if (rawExcelDesc && rawNormKey && rawNormKey !== itemNameKey && !aliasNormSet.has(rawNormKey)) {
+              const existingAl = await tx.itemAlias.findUnique({ where: { aliasNorm: rawNormKey } });
+              if (!existingAl) {
+                await tx.itemAlias.create({
+                  data: {
+                    itemId: finalItemId,
+                    alias: rawExcelDesc,
+                    aliasNorm: rawNormKey,
+                    source: "PO_IMPORT",
+                  },
+                });
+                savedAliasCount++;
+              }
+              aliasNormSet.add(rawNormKey);
+            }
           }
 
           // ─── Resolusi packageQty / packageUnit ───────────────────────────
@@ -253,13 +333,15 @@ export async function POST(req: NextRequest) {
             const isDifferent = oldPrice === null || Math.abs((oldPrice ?? 0) - newPrice) > 0.01;
 
             if (isDifferent) {
-              // Catat riwayat perubahan harga
+              const poDateParsed = group.poDate ? new Date(group.poDate) : new Date();
+              // Catat riwayat perubahan harga memakai tanggal PO aktual
               await tx.itemPriceHistory.create({
                 data: {
                   itemId: finalItemId,
                   oldUnitPrice: oldPrice,
                   newUnitPrice: newPrice,
                   source: `PO #${group.poNumber}`,
+                  changedAt: Number.isNaN(poDateParsed.getTime()) ? new Date() : poDateParsed,
                 },
               });
               // Update harga terkini di master item
@@ -273,6 +355,16 @@ export async function POST(req: NextRequest) {
             }
           }
 
+          const partNo = (item as any).partNo || null;
+          const manufacturer = (item as any).manufacturer || null;
+          const itemNotes = (item as any).notes || null;
+          const notesParts = [
+            partNo ? `Part No: ${partNo}` : null,
+            manufacturer ? `Manufacturer: ${manufacturer}` : null,
+            itemNotes ? itemNotes : null,
+          ].filter(Boolean);
+          const detailNotes = notesParts.length > 0 ? Array.from(new Set(notesParts)).join(" | ") : null;
+
           poDetailsData.push({
             itemId: finalItemId,
             qty: Math.max(1, Number(item.qty) || 1),
@@ -280,6 +372,7 @@ export async function POST(req: NextRequest) {
             packageUnit: resolvedPackageUnit,
             packageQty: packageQty,
             unitPrice: newPrice,
+            notes: detailNotes,
           });
         }
 
@@ -293,6 +386,10 @@ export async function POST(req: NextRequest) {
           if (!isNaN(d.getTime())) expectedDelivery = d;
         }
 
+        const poCurrency = ["IDR", "JPY", "USD"].includes(String(group.currency || "").toUpperCase())
+          ? String(group.currency).toUpperCase()
+          : supplierCurrencyMap.get(finalSupplierId) || "IDR";
+
         await tx.purchaseOrder.create({
           data: {
             poNumber: group.poNumber,
@@ -305,6 +402,7 @@ export async function POST(req: NextRequest) {
             department: group.department ? normalizeDepartment(group.department) : null,
             purposeProject: group.purposeProject || null,
             notes: group.notes || null,
+            currency: poCurrency,
             status: "SENT",
             details: {
               create: poDetailsData,
@@ -339,8 +437,9 @@ export async function POST(req: NextRequest) {
       createdItemCount,
       createdSupCount,
       createdWhCount,
+      savedAliasCount,
       priceChanges,
-      message: `Berhasil mengimpor ${createdPoCount} PO (${priceChanges} perubahan harga terdeteksi)`,
+      message: `Berhasil mengimpor ${createdPoCount} PO (${savedAliasCount} alias tersimpan, ${priceChanges} perubahan harga terdeteksi)`,
     });
   } catch (error: any) {
     console.error("Batch commit error:", error);

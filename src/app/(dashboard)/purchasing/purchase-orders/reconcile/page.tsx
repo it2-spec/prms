@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
   Upload,
   ArrowLeft,
+  Building2,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -16,6 +17,7 @@ import {
   Package,
   Layers,
   TrendingUp,
+  Search,
   Sparkles,
   AlertTriangle,
   Link2,
@@ -130,10 +132,20 @@ type Summary = {
   discrepancyPendingCount?: number;
 };
 
+type UnmatchedIncomingSummaryRow = {
+  key: string;
+  code: string;
+  description: string;
+  poNumbers: string[];
+  totalReceivedQty: number;
+  suggestedPoItems: Array<{ itemId: string; code: string; name: string }>;
+};
+
 type ReconcileResult = {
   summary: Summary;
   reconciled: ReconciledPO[];
   notInDB: string[];
+  unmatchedIncomingSummary?: UnmatchedIncomingSummaryRow[];
 };
 
 const STATUS_CONFIG = {
@@ -166,8 +178,30 @@ export default function ReconcilePOPage() {
     createdReceivings: number;
   } | null>(null);
 
+  const [masterSuppliers, setMasterSuppliers] = useState<Array<{ id: string; code: string; name: string }>>([]);
+  const [masterItems, setMasterItems] = useState<Array<{ id: string; code: string; name: string; unit: string | null }>>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState<string>("");
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [bulkAliasTargets, setBulkAliasTargets] = useState<Record<string, string>>({});
+  const [bulkAliasFilter, setBulkAliasFilter] = useState<string>("");
+  const [bulkSavingAliases, setBulkSavingAliases] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/master/suppliers").then((r) => r.json()).catch(() => []),
+      fetch("/api/master/items").then((r) => r.json()).catch(() => []),
+    ]).then(([sups, items]) => {
+      if (Array.isArray(sups)) {
+        setMasterSuppliers(sups.filter((s: any) => s.isActive));
+      }
+      if (Array.isArray(items)) {
+        setMasterItems(items);
+      }
+    });
+  }, []);
 
   function togglePO(poNum: string) {
     setExpandedPOs((prev) => ({ ...prev, [poNum]: !prev[poNum] }));
@@ -177,18 +211,20 @@ export default function ReconcilePOPage() {
     setPoSubTabs((prev) => ({ ...prev, [poNum]: tab }));
   }
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  async function runReconcile(file: File, supplierIdOverride?: string) {
+    const activeSupId = supplierIdOverride !== undefined ? supplierIdOverride : selectedSupplierId;
     setLoading(true);
     setError(null);
     setResult(null);
     setCommittedPoMap({});
+    setBulkAliasTargets({});
 
     try {
       const fd = new FormData();
       fd.append("file", file);
+      if (activeSupId) {
+        fd.append("supplierId", activeSupId);
+      }
 
       const res = await fetch("/api/import/reconcile-po", {
         method: "POST",
@@ -232,7 +268,57 @@ export default function ReconcilePOPage() {
       setError("Gagal terhubung ke server.");
     } finally {
       setLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadedFile(file);
+    await runReconcile(file);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function handleBulkSaveAliasesAndReconcile() {
+    if (!result?.unmatchedIncomingSummary?.length) return;
+    const entries = result.unmatchedIncomingSummary.filter((row) => bulkAliasTargets[row.key]);
+    if (entries.length === 0) {
+      setError("Pilih minimal satu Master Item tujuan sebelum menyimpan alias.");
+      return;
+    }
+
+    setBulkSavingAliases(true);
+    setError(null);
+    try {
+      for (const row of entries) {
+        const keys = [row.description.trim().toUpperCase()];
+        if (row.code && !row.code.toUpperCase().includes("DLV") && !row.code.toUpperCase().includes("/DN/")) {
+          keys.push(row.code.trim().toUpperCase());
+        }
+        const res = await fetch("/api/import/reconcile-po/alias", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            incomingKeys: keys,
+            targetItemId: bulkAliasTargets[row.key],
+          }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error || `Gagal menyimpan alias untuk ${row.description}`);
+        }
+      }
+
+      setAliasSavedNotice(
+        `${entries.length} alias barang berhasil disimpan permanen ke database. Memproses ulang rekonsiliasi...`,
+      );
+      if (uploadedFile) {
+        await runReconcile(uploadedFile);
+      }
+    } catch (err: any) {
+      setError(err?.message || "Gagal menyimpan mapping alias massal.");
+    } finally {
+      setBulkSavingAliases(false);
     }
   }
 
@@ -270,18 +356,18 @@ export default function ReconcilePOPage() {
 
     if (saveAlias) {
       const keysToSave = [incomingKeyDesc];
-      if (incomingKeyCode) keysToSave.push(incomingKeyCode);
-
-      for (const k of keysToSave) {
-        fetch("/api/import/reconcile-po/alias", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            incomingKey: k,
-            targetItemDescription,
-          }),
-        }).catch((e) => console.warn("Could not save alias:", e));
+      if (incomingKeyCode && !incomingKeyCode.includes("DLV") && !incomingKeyCode.includes("/DN/")) {
+        keysToSave.push(incomingKeyCode);
       }
+
+      fetch("/api/import/reconcile-po/alias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          incomingKeys: keysToSave,
+          targetItemDescription,
+        }),
+      }).catch((e) => console.warn("Could not save alias:", e));
     }
 
     let affectedOtherPOs = 0;
@@ -643,33 +729,68 @@ export default function ReconcilePOPage() {
 
       {/* Upload card */}
       <Card className="!p-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
             <FileSpreadsheet className="w-6 h-6" />
           </div>
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <h3 className="font-bold text-slate-800 text-sm">Upload File Incoming (Penerimaan Barang)</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Format: <code className="bg-slate-100 px-1 rounded text-[11px]">incoming new purchasing.xlsx</code>
-              — Sistem mencocokkan otomatis berdasarkan KODE item, nama part, dan riwayat alias.
+              {" "} - Sistem mencocokkan otomatis berdasarkan KODE item, nama part, dan riwayat alias di database.
             </p>
+            {uploadedFile && (
+              <p className="text-[11px] font-medium text-indigo-700 mt-1">
+                File aktif: {uploadedFile.name}
+              </p>
+            )}
           </div>
-          <div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              onChange={handleFileSelect}
-              className="hidden"
-              id="reconcile-upload"
-            />
-            <label
-              htmlFor="reconcile-upload"
-              className={`btn btn-primary text-sm px-5 py-2 gap-2 cursor-pointer ${loading ? "opacity-50 pointer-events-none" : ""}`}
-            >
-              <Upload className="w-4 h-4" />
-              {loading ? "Menganalisis..." : result ? "Upload Ulang File" : "Pilih File Incoming"}
-            </label>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="min-w-56">
+              <label htmlFor="reconcile-supplier-filter" className="sr-only">
+                Filter Supplier
+              </label>
+              <div className="relative flex items-center">
+                <Building2 className="w-4 h-4 text-slate-400 absolute left-2.5 pointer-events-none" />
+                <select
+                  id="reconcile-supplier-filter"
+                  value={selectedSupplierId}
+                  onChange={async (e) => {
+                    const nextSup = e.target.value;
+                    setSelectedSupplierId(nextSup);
+                    if (uploadedFile) {
+                      await runReconcile(uploadedFile, nextSup);
+                    }
+                  }}
+                  disabled={loading}
+                  className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs font-medium text-slate-800 focus:border-[#14213D] focus:outline-none"
+                >
+                  <option value="">Semua Supplier ({masterSuppliers.length})</option>
+                  {masterSuppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleFileSelect}
+                className="hidden"
+                id="reconcile-upload"
+              />
+              <label
+                htmlFor="reconcile-upload"
+                className={`btn btn-primary text-sm px-5 py-2 gap-2 cursor-pointer whitespace-nowrap ${loading ? "opacity-50 pointer-events-none" : ""}`}
+              >
+                <Upload className="w-4 h-4" />
+                {loading ? "Menganalisis..." : result ? "Upload Ulang File" : "Pilih File Incoming"}
+              </label>
+            </div>
           </div>
         </div>
         {error && (
@@ -689,6 +810,117 @@ export default function ReconcilePOPage() {
 
       {result && (
         <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Panel Bulk Alias Mapping untuk Nama Barang Incoming Belum Terpetakan */}
+          {result.unmatchedIncomingSummary && result.unmatchedIncomingSummary.length > 0 && (
+            <Card bodyClassName="!p-0" className="border-amber-200">
+              <div className="flex flex-col gap-3 border-b border-amber-200 bg-amber-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-[#D97706]" />
+                    Nama Barang Incoming Belum Terpetakan ({result.unmatchedIncomingSummary.length} nama unik)
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Petakan sekali ke Master Item / item PO agar tersimpan permanen di ItemAlias dan otomatis cocok pada rekonsiliasi berikutnya.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={bulkAliasFilter}
+                      onChange={(e) => setBulkAliasFilter(e.target.value)}
+                      placeholder="Filter dropdown Master Item..."
+                      className="rounded-lg border border-amber-200 bg-white pl-8 pr-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      bulkSavingAliases ||
+                      Object.values(bulkAliasTargets).filter(Boolean).length === 0
+                    }
+                    onClick={handleBulkSaveAliasesAndReconcile}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#14213D] hover:bg-[#1E2F54] disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Save className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    {bulkSavingAliases
+                      ? "Menyimpan & Rekonsiliasi..."
+                      : `Simpan Mapping (${Object.values(bulkAliasTargets).filter(Boolean).length}) & Rekonsiliasi Ulang`}
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                {result.unmatchedIncomingSummary.map((row) => {
+                  const q = bulkAliasFilter.trim().toLowerCase();
+                  const filteredMaster = masterItems
+                    .filter(
+                      (m) =>
+                        !q ||
+                        m.name.toLowerCase().includes(q) ||
+                        m.code.toLowerCase().includes(q),
+                    )
+                    .slice(0, 60);
+
+                  return (
+                    <div
+                      key={row.key}
+                      className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between bg-white"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">{row.description}</span>
+                          {row.code && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                              {row.code}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Muncul di {row.poNumbers.length} PO ({row.poNumbers.slice(0, 3).join(", ")}
+                          {row.poNumbers.length > 3 ? ", ..." : ""}) | Total Qty Incoming:{" "}
+                          <strong>{row.totalReceivedQty.toLocaleString("id-ID")}</strong>
+                        </div>
+                      </div>
+
+                      <div className="w-full sm:w-80 shrink-0">
+                        <select
+                          value={bulkAliasTargets[row.key] || ""}
+                          onChange={(e) =>
+                            setBulkAliasTargets((prev) => ({
+                              ...prev,
+                              [row.key]: e.target.value,
+                            }))
+                          }
+                          className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                        >
+                          <option value="">-- Pilih Master Item Tujuan --</option>
+                          {row.suggestedPoItems.length > 0 && (
+                            <optgroup label="Kandidat Item di PO Terkait">
+                              {row.suggestedPoItems.map((cand) => (
+                                <option key={`cand-${cand.itemId}`} value={cand.itemId}>
+                                  [PO] {cand.code ? `[${cand.code}] ` : ""}{cand.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label="Semua Master Item">
+                            {filteredMaster.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                [{m.code}] {m.name} {m.unit ? `(${m.unit})` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
           {/* Incoming Focus & DB Note Banner */}
           <div className="p-4 rounded-xl border bg-gradient-to-r from-indigo-50/70 via-slate-50 to-emerald-50/40 border-slate-200 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-slate-700">
             <div className="flex items-start sm:items-center gap-2.5">
@@ -1167,7 +1399,7 @@ export default function ReconcilePOPage() {
                                     )}
                                     <span className="font-bold text-slate-900">{u.description}</span>
                                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
-                                      Diterima: {u.receivedQty} {u.unit}
+                                      Diterima: {u.receivedQty} {u.unit && !/^\d+$/.test(u.unit.trim()) ? u.unit : ""}
                                     </span>
                                   </div>
                                   {u.suratJalans.length > 0 && (
@@ -1388,7 +1620,7 @@ export default function ReconcilePOPage() {
                                         {inc.description}
                                       </td>
                                       <td className="px-3 py-2 text-right font-bold text-indigo-700">
-                                        {inc.receivedQty.toLocaleString("id-ID")} {inc.unit}
+                                        {inc.receivedQty.toLocaleString("id-ID")} {inc.unit && !/^\d+$/.test(inc.unit.trim()) ? inc.unit : ""}
                                       </td>
                                       <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
                                         {inc.suratJalans.join(", ") || "—"}

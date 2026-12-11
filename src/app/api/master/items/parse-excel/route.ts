@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 
+import { extractTextFromCellValue, cleanItemDescription } from "@/lib/utils";
+
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest) {
     let headerRow = -1;
     worksheet.eachRow((row, rn) => {
       if (headerRow !== -1) return;
-      const cell1 = String(row.getCell(1).value ?? "").trim().toUpperCase();
+      const cell1 = extractTextFromCellValue(row.getCell(1).value).toUpperCase();
       if (cell1 === "DESCRIPTIONS" || cell1 === "DESCRIPTION" || cell1 === "NAMA BARANG") {
         headerRow = rn;
       }
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
     const hRow = worksheet.getRow(headerRow);
     const colMap: Record<string, number> = {};
     hRow.eachCell({ includeEmpty: false }, (cell, cn) => {
-      const v = String(cell.value ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+      const v = extractTextFromCellValue(cell.value).toUpperCase().replace(/\s+/g, " ");
       if ((v.includes("DESCRIPTION") || v.includes("NAMA BARANG")) && !colMap.NAME) colMap.NAME = cn;
       else if ((v.includes("PACKAGE UNIT") || v === "KEMASAN") && !colMap.PKG_UNIT) colMap.PKG_UNIT = cn;
       else if ((v.includes("PACKAGE SIZE") || v === "ISIAN") && !colMap.PKG_SIZE) colMap.PKG_SIZE = cn;
@@ -82,33 +84,27 @@ export async function POST(req: NextRequest) {
     worksheet.eachRow((row, rn) => {
       if (rn <= headerRow) return;
 
-      const rawName = row.getCell(colMap.NAME ?? 1).value;
+      const rawName = extractTextFromCellValue(row.getCell(colMap.NAME ?? 1).value);
       if (!rawName) return;
-      const name = String(rawName).trim();
+      const name = cleanItemDescription(rawName);
       if (!name) return;
 
       // Skip total/subtotal/etc
       const nameUpper = name.toUpperCase();
       if (["TOTAL", "SUB TOTAL", "SUBTOTAL", "NOTES", "REMARK"].some(k => nameUpper.startsWith(k))) return;
 
-      const rawPkgUnit = colMap.PKG_UNIT ? row.getCell(colMap.PKG_UNIT).value : null;
+      const rawPkgUnit = colMap.PKG_UNIT ? extractTextFromCellValue(row.getCell(colMap.PKG_UNIT).value) : "";
       const rawPkgSize = colMap.PKG_SIZE ? row.getCell(colMap.PKG_SIZE).value : null;
-      const rawUnit = colMap.UNIT ? row.getCell(colMap.UNIT).value : null;
+      const rawUnit = colMap.UNIT ? extractTextFromCellValue(row.getCell(colMap.UNIT).value) : "";
       const rawPrice = colMap.PRICE_KG ? row.getCell(colMap.PRICE_KG).value : null;
 
-      // Unwrap formula result
-      function unwrap(v: any): any {
-        if (v && typeof v === "object" && "result" in v) return v.result;
-        return v;
-      }
-
-      const packageUnit = rawPkgUnit ? String(unwrap(rawPkgUnit)).trim().toLowerCase() || null : null;
-      const pkgSizeRaw = unwrap(rawPkgSize);
-      const packageSize = pkgSizeRaw != null && !isNaN(Number(pkgSizeRaw)) ? Number(pkgSizeRaw) : null;
-      const unit = rawUnit ? String(unwrap(rawUnit)).trim() || null : null;
-      const priceRaw = unwrap(rawPrice);
-      const lastUnitPrice = priceRaw != null && !isNaN(Number(String(priceRaw).replace(/,/g, "")))
-        ? Number(String(priceRaw).replace(/,/g, ""))
+      const packageUnit = rawPkgUnit ? rawPkgUnit.toLowerCase() || null : null;
+      const pkgSizeVal = extractTextFromCellValue(rawPkgSize);
+      const packageSize = pkgSizeVal && !isNaN(Number(pkgSizeVal)) ? Number(pkgSizeVal) : null;
+      const unit = rawUnit || null;
+      const priceVal = extractTextFromCellValue(rawPrice);
+      const lastUnitPrice = priceVal && !isNaN(Number(priceVal.replace(/,/g, "")))
+        ? Number(priceVal.replace(/,/g, ""))
         : null;
 
       items.push({ name, packageUnit, packageSize, unit, lastUnitPrice });

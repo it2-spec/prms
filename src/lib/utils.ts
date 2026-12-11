@@ -14,16 +14,8 @@ export function formatDateOnly(d: Date | string | null | undefined): string {
   return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(d));
 }
 
-export function formatMoney(n: number | { toString(): string } | null | undefined): string {
-  if (n == null) return "-";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(Number(n));
-}
-
-export { formatCompactRupiah } from "@/lib/format";
+export { formatMoney, formatCompactRupiah, resolvePoCurrency } from "@/lib/format";
+export type { CurrencyInfo } from "@/lib/format";
 
 export function toRomanMonth(month: number): string {
   const romans = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
@@ -249,17 +241,131 @@ export async function nextPrNumber(
 
 
 /**
+ * Extract clean text from any ExcelJS cell value:
+ * - Unwraps richText arrays ({ richText: [...] })
+ * - Unwraps hyperlink objects ({ text: "...", hyperlink: "..." })
+ * - Unwraps formula results ({ formula: "...", result: "..." })
+ * - Formats dates
+ * - Prevents literal "[object Object]"
+ */
+export function extractTextFromCellValue(val: any): string {
+  if (val === null || val === undefined) return "";
+  if (typeof val === "string") return val.trim();
+  if (typeof val === "number" || typeof val === "boolean") return String(val);
+
+  if (val instanceof Date) {
+    return isNaN(val.getTime()) ? "" : val.toISOString().split("T")[0];
+  }
+
+  if (typeof val === "object") {
+    // 1. Formula with precalculated result
+    if ("result" in val && val.result !== undefined && val.result !== null) {
+      return extractTextFromCellValue(val.result);
+    }
+    // 2. RichText: array of { text: string }
+    if (Array.isArray(val.richText)) {
+      return val.richText
+        .map((chunk: any) => (chunk && chunk.text ? String(chunk.text) : ""))
+        .join("")
+        .trim();
+    }
+    // 3. Hyperlink: { text: string, hyperlink: string }
+    if ("text" in val && val.text) {
+      return String(val.text).trim();
+    }
+    // 4. Shared formula without result or error
+    if ("sharedFormula" in val || "error" in val) {
+      return "";
+    }
+  }
+
+  const s = String(val).trim();
+  return s === "[object Object]" ? "" : s;
+}
+
+/**
+ * Clean item description from Excel:
+ * - Replaces newlines (\r\n) with a single space
+ * - Strips leading prefixes like "Material :", "Item :", "Nama Barang :"
+ * - Trims and collapses multiple spaces
+ */
+export function cleanItemDescription(raw: string): string {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/^\s*(?:Material|Item|Nama\s*Barang|Barang|Deskripsi|Descriptions?)\s*:\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Normalize item/supplier name for matching:
+ * - strips prefixes ("Material :")
+ * - removes parentheses (e.g. "(Thinner)" matches "Thinner")
+ * - removes punctuation (- _ . , / \ #)
  * - collapse multiple spaces/tabs to single space
- * - trim
  * - lowercase
- * This prevents duplicate items caused by whitespace differences
- * (e.g. "ORIGIN THINNER #210  (JTA)" vs "ORIGIN THINNER #210 (JTA)")
  */
 export function normalizeName(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (!name) return "";
+  return cleanItemDescription(name)
+    .toLowerCase()
+    .replace(/[()\[\]{}]/g, " ")
+    .replace(/[\-_.,\/\\#]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Compose a composite item name from Base Material, Specification/Grade, and Color.
+ * E.g.:
+ * - Base: "Material : ASA", Spec: "WX9310J \nMade in Korea", Color: "Color : NH-696"
+ *   -> "ASA WX9310J NH-696"
+ * - Base: "Material : ASA", Spec: "UA1501 \nMade in Thailand", Color: "Color : NH-696"
+ *   -> "ASA UA1501 NH-696"
+ * - Base: "Material : ABS SR0320K", Spec: "ABS \nMade in Korea", Color: "Color : Light Grey-G42047"
+ *   -> "ABS SR0320K Light Grey-G42047"
+ * - Base: "PP HX-30", Color: "Color : NH-696"
+ *   -> "PP HX-30 NH-696"
+ */
+export function composeCompositeItemName(
+  baseDescription: string,
+  rawSpec?: string | null,
+  color?: string | null
+): string {
+  let name = cleanItemDescription(baseDescription);
+
+  if (rawSpec) {
+    const specLines = String(rawSpec)
+      .split(/[\r\n]+/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^\s*(?:Made\s*In|Country\s*Of\s*Origin|Supplier|Vendor|Maker|Source)\b/i.test(l));
+
+    if (specLines.length > 0) {
+      const cleanSpec = specLines[0].trim();
+      if (
+        cleanSpec &&
+        !name.toLowerCase().includes(cleanSpec.toLowerCase()) &&
+        !cleanSpec.toLowerCase().includes("pail =") &&
+        !cleanSpec.toLowerCase().includes("can =") &&
+        cleanSpec.length <= 30
+      ) {
+        name = `${name} ${cleanSpec}`.trim();
+      }
+    }
+  }
+
+  if (color) {
+    const cleanColor = String(color).replace(/^\s*Color\s*:\s*/i, "").trim();
+    if (cleanColor && !name.toLowerCase().includes(cleanColor.toLowerCase())) {
+      name = `${name} ${cleanColor}`.trim();
+    }
+  }
+
+  return name;
 }
 
 export { calculateProgressPercent } from "./progress";
 export { normalizeDepartment } from "./format";
+
 

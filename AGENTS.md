@@ -36,3 +36,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
    - **Definisi Selesai (`COMPLETED`)**: Proses PR baru dikatakan SELESAI (`COMPLETED`) ketika barang dari PO terkait sudah **diterima lengkap oleh tim Warehouse** (Receiving tuntas).
    - **Siklus Status PR**: `DRAFT` -> `PENDING_APPROVAL` -> `APPROVED` -> `PARTIAL_PO` / `ORDERED` -> `PARTIAL_RECEIVED` -> `COMPLETED`. Status item PR: `PENDING` -> `ORDERED` -> `PARTIAL_RECEIVED` -> `RECEIVED`.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `it2-spec/prms` via the `gh` CLI (PRs as a request surface: off). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
+
+

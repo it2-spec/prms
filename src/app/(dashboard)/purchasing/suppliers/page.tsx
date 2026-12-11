@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PageTitle, Card, Badge, Button, statusColor } from "@/components/ui";
+import { generateSmartSupplierCode } from "@/lib/format";
 import {
   Plus,
   Search,
@@ -27,6 +28,7 @@ type SupplierData = {
   phone: string | null;
   email: string | null;
   contactPerson: string | null;
+  currency?: string;
   isActive: boolean;
 };
 
@@ -63,9 +65,11 @@ export default function SuppliersPage() {
     phone: "",
     email: "",
     contactPerson: "",
+    currency: "IDR",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [codeManuallyEdited, setCodeManuallyEdited] = useState(false);
 
   // Delete modal state
   const [deleteTarget, setDeleteTarget] = useState<SupplierData | null>(null);
@@ -93,13 +97,15 @@ export default function SuppliersPage() {
 
   function handleOpenCreate() {
     setEditingSup(null);
-    setFormData({ code: "", name: "", address: "", phone: "", email: "", contactPerson: "" });
+    setCodeManuallyEdited(false);
+    setFormData({ code: "", name: "", address: "", phone: "", email: "", contactPerson: "", currency: "IDR" });
     setError(null);
     setShowModal(true);
   }
 
   function handleOpenEdit(sup: SupplierData) {
     setEditingSup(sup);
+    setCodeManuallyEdited(true);
     setFormData({
       code: sup.code,
       name: sup.name,
@@ -107,6 +113,7 @@ export default function SuppliersPage() {
       phone: sup.phone || "",
       email: sup.email || "",
       contactPerson: sup.contactPerson || "",
+      currency: sup.currency || "IDR",
     });
     setError(null);
     setShowModal(true);
@@ -265,6 +272,7 @@ export default function SuppliersPage() {
               <tr>
                 <th className="px-4 py-3">Kode</th>
                 <th className="px-4 py-3">Nama Supplier</th>
+                <th className="px-4 py-3">Mata Uang</th>
                 <th className="px-4 py-3">Kontak & Telepon</th>
                 <th className="px-4 py-3">Alamat</th>
                 <th className="px-4 py-3">Status</th>
@@ -274,13 +282,13 @@ export default function SuppliersPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                     Memuat data supplier...
                   </td>
                 </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                     Tidak ada supplier ditemukan.
                   </td>
                 </tr>
@@ -289,6 +297,11 @@ export default function SuppliersPage() {
                   <tr key={sup.id} className="hover:bg-slate-50/50">
                     <td className="px-4 py-3 font-mono font-semibold text-slate-900">{sup.code}</td>
                     <td className="px-4 py-3 font-medium text-slate-800">{sup.name}</td>
+                    <td className="px-4 py-3">
+                      <Badge color={sup.currency === "JPY" ? "purple" : sup.currency === "USD" ? "blue" : "slate"}>
+                        {sup.currency || "IDR"}
+                      </Badge>
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       <div>{sup.contactPerson || "-"}</div>
                       <div className="text-slate-400">{sup.phone || sup.email || ""}</div>
@@ -358,30 +371,60 @@ export default function SuppliersPage() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kode Supplier *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  placeholder="Contoh: SUP001"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nama Supplier *
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Contoh: PT. Sumber Kimia Abadi"
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    if (!editingSup && !codeManuallyEdited) {
+                      const used = new Set(suppliers.map((s) => s.code.toUpperCase()));
+                      setFormData({
+                        ...formData,
+                        name: nextName,
+                        code: nextName.trim() ? generateSmartSupplierCode(nextName, used) : "",
+                      });
+                    } else {
+                      setFormData({ ...formData, name: nextName });
+                    }
+                  }}
+                  placeholder="Contoh: PT. Shinanoa Indonesia"
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Kode Supplier * <span className="font-normal text-slate-400">(otomatis dari nama, bisa diedit)</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.code}
+                  onChange={(e) => {
+                    setCodeManuallyEdited(true);
+                    setFormData({ ...formData, code: e.target.value });
+                  }}
+                  placeholder="Contoh: Shinanoa / MCI / DNT"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Mata Uang Default *
+                </label>
+                <select
+                  value={formData.currency}
+                  onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+                >
+                  <option value="IDR">IDR - Rupiah Indonesia (Rp)</option>
+                  <option value="JPY">JPY - Yen Jepang (¥)</option>
+                  <option value="USD">USD - US Dollar ($)</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

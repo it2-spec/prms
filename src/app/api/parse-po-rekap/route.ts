@@ -1,27 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
-import { normalizeName, normalizeDepartment } from "@/lib/utils";
+import { normalizeName, normalizeDepartment, extractTextFromCellValue, cleanItemDescription, composeCompositeItemName } from "@/lib/utils";
+import { generateSmartSupplierCode, formatStandardSupplierName } from "@/lib/format";
 
 // ─── Cell helpers ─────────────────────────────────────────────────────────────
 
 function getRawCellValue(worksheet: ExcelJS.Worksheet, r: number, c: number): any {
   const cell = worksheet.getRow(r).getCell(c);
   let v = cell.value;
+  if (v === null || v === undefined) return null;
   // Unwrap formula result if present on this cell
-  if (v && typeof v === "object" && "result" in (v as any)) {
+  if (typeof v === "object" && "result" in (v as any) && (v as any).result !== undefined) {
     return (v as any).result;
   }
-  // If it's a shared formula follower without its own precalculated result, return null/undefined (do not copy master cell)
-  if (v && typeof v === "object" && "sharedFormula" in (v as any)) {
+  // If it's a shared formula follower without its own precalculated result, return null/undefined
+  if (typeof v === "object" && "sharedFormula" in (v as any)) {
     return null;
+  }
+  // If it's richText or hyperlink object, extract text cleanly
+  if (typeof v === "object") {
+    const extracted = extractTextFromCellValue(v);
+    return extracted || null;
   }
   return v;
 }
 
 function getCellStr(worksheet: ExcelJS.Worksheet, r: number, c: number): string {
   const v = getRawCellValue(worksheet, r, c);
-  return v !== null && v !== undefined ? String(v).trim() : "";
+  return extractTextFromCellValue(v);
 }
 
 /**
@@ -153,22 +160,26 @@ function extractQuotationRemarks(raw: string): string {
     return slashMatch[1].trim();
   }
 
-  // 3. Fallback: buang prefix "1. Price As per Your Quotations :", "Remarks :", dll.
-  let cleaned = s
-    .replace(/^[0-9]+[.)\s]*/, "")
-    .replace(/^price\s+as\s+per\s+(?:your\s+)?quotations?\s*(?:no\.?)?\s*[:\s]*/i, "")
-    .replace(/^quotations?\s*(?:no\.?)?\s*[:\s]*/i, "")
-    .replace(/^remarks?\s*[:\s]*/i, "")
-    .replace(/^[:\s\-]+/, "")
+  // 3. Fallback: buang semua boilerplate "Price: As per Your Quotations", "Remarks :", dll.
+  const cleaned = s
+    .replace(/([0-9]+[.)\s]*)?price\s*:?\s*as\s+per\s+(?:your\s+)?quotations?\s*(?:no\.?)?\s*[:\-\s]*/gi, " ")
+    .replace(/\bquotations?\s*(?:no\.?)?\s*[:\s]*/gi, " ")
+    .replace(/\bremarks?\s*[:\s]*/gi, " ")
+    .replace(/^[:\s\-.,]+|[:\s\-.,]+$/g, "")
+    .replace(/\s+/g, " ")
     .trim();
 
+  if (!cleaned || /^[:\-.,\s]+$/.test(cleaned)) {
+    return "";
+  }
   return cleaned;
 }
 
 /** Port of clean_value */
 function cleanValue(val: any, isQty = false): string | number | null {
   if (val === null || val === undefined) return null;
-  const s = String(val).trim();
+  const s = extractTextFromCellValue(val);
+  if (!s) return null;
   const SKIP = ["QTY", "TOTAL", "REMARK", "NOTES", "FORECAST", "STOCK", "SUB TOTAL", "-", "QTY."];
   if (SKIP.includes(s.toUpperCase())) return isQty ? null : s;
   if (isQty) {
@@ -176,7 +187,7 @@ function cleanValue(val: any, isQty = false): string | number | null {
     if (!isNaN(f)) return Number.isInteger(f) ? f : f;
     return null;
   }
-  return val;
+  return s;
 }
 
 /** Check cells in row up to maxCol contain SUB TOTAL (limited to main data area) */
@@ -197,11 +208,54 @@ function normalizeWarehouseName(raw: string): string {
   return "Painting Plant 1 Area";
 }
 
+function isTotalPackageHeader(text: string): boolean {
+  const up = text.toUpperCase();
+  return (
+    up.includes("TOTAL PACKAGE") ||
+    up.includes("TOTAL PKG") ||
+    up.includes("QTY PACKAGE") ||
+    up.includes("PACKAGE QTY")
+  );
+}
+
+function getHeaderSpanEnd(
+  worksheet: ExcelJS.Worksheet,
+  headerRow: number,
+  startCol: number,
+  headers: Record<number, { main: string; combined: string }>
+): number {
+  let endCol = startCol;
+  const startMain = headers[startCol]?.main || "";
+  while (endCol + 1 <= 25) {
+    const nextCell = worksheet.getRow(headerRow).getCell(endCol + 1);
+    const sameMaster = Boolean(
+      nextCell.isMerged &&
+      nextCell.master &&
+      Number(nextCell.master.row) === headerRow &&
+      Number(nextCell.master.col) === startCol
+    );
+    const sameMain = Boolean(startMain && headers[endCol + 1]?.main === startMain);
+    if (!sameMaster && !sameMain) break;
+    endCol++;
+  }
+  return endCol;
+}
+
+function parsePackageNumber(rawNum: string): number {
+  const trimmed = rawNum.trim();
+  const normalized = !trimmed.includes(".") && /,\d{1,2}$/.test(trimmed)
+    ? trimmed.replace(",", ".")
+    : trimmed.replace(/,/g, "");
+  return parseFloat(normalized);
+}
+
 /**
- * Parse info konversi dari kolom PACKAGE, e.g.:
+ * Parse info konversi dari kolom PACKAGE / PACKAGING SPEC, e.g.:
  *   "1 pail = 16 kg"  → { packageUnit: "pail", packageSize: 16, baseUnit: "kg" }
  *   "1 can = 20 ltr"  → { packageUnit: "can",  packageSize: 20, baseUnit: "ltr" }
  *   "1 pail = 20ltr"  → { packageUnit: "pail", packageSize: 20, baseUnit: "ltr" }
+ *   "4 kg/pail"       → { packageUnit: "pail", packageSize: 4,  baseUnit: "kg" }
+ *   "20 Ltr/pail"     → { packageUnit: "pail", packageSize: 20, baseUnit: "ltr" }
  * Returns null jika tidak bisa diparse.
  */
 function parsePackageInfo(raw: string): {
@@ -211,20 +265,43 @@ function parsePackageInfo(raw: string): {
 } | null {
   if (!raw) return null;
   const s = raw.trim().toLowerCase();
-  // Pattern: "1 <pkgUnit> = <size> <baseUnit>"  (with optional spaces around '=')
-  const m = s.match(
-    /^1\s*(pail|can|drum|galon|gallon|bucket|pack|box|pcs)\s*[=:]\s*([\d.]+)\s*(kg|kgs|ltr?|liter|l|ml|gr|gram)s?/i
+  const pkgUnits = "pail|can|drum|galon|gallon|bucket|pack|box|pcs|botol|bottle|kaleng|jerigen|jerrycan|tin|bag|zak|sack";
+  const baseUnits = "kg|kgs|ltr?|liter|liters|l|ml|gr|grm|gram|grams";
+
+  const normalizeBaseUnit = (rawUnit: string): string => {
+    const u = rawUnit.toLowerCase();
+    if (u === "lt" || u === "liter" || u === "liters" || u === "l") return "ltr";
+    if (u === "kgs") return "kg";
+    if (u === "grm" || u === "gram" || u === "grams") return "gr";
+    return u;
+  };
+
+  // Pattern 1: "1 <pkgUnit> = <size> <baseUnit>" (with optional spaces around '=')
+  const m1 = s.match(
+    new RegExp(`^1\\s*(${pkgUnits})s?\\s*[=:]\\s*([\\d.,]+)\\s*(${baseUnits})s?`, "i")
   );
-  if (!m) return null;
-  const packageUnit = m[1].toLowerCase();
-  const packageSize = parseFloat(m[2]);
-  let baseUnit = m[3].toLowerCase();
-  // Normalize base unit aliases
-  if (baseUnit === "lt" || baseUnit === "liter" || baseUnit === "liters") baseUnit = "ltr";
-  if (baseUnit === "kgs") baseUnit = "kg";
-  if (!isNaN(packageSize) && packageSize > 0) {
-    return { packageUnit, packageSize, baseUnit };
+  if (m1) {
+    const packageUnit = m1[1].toLowerCase();
+    const packageSize = parsePackageNumber(m1[2]);
+    const baseUnit = normalizeBaseUnit(m1[3]);
+    if (!isNaN(packageSize) && packageSize > 0) {
+      return { packageUnit, packageSize, baseUnit };
+    }
   }
+
+  // Pattern 2: "<size> <baseUnit>/<pkgUnit>" (e.g. "4 kg/pail", "20 Ltr/pail")
+  const m2 = s.match(
+    new RegExp(`^([\\d.,]+)\\s*(${baseUnits})s?\\s*\\/\\s*(${pkgUnits})s?$`, "i")
+  );
+  if (m2) {
+    const packageSize = parsePackageNumber(m2[1]);
+    const baseUnit = normalizeBaseUnit(m2[2]);
+    const packageUnit = m2[3].toLowerCase();
+    if (!isNaN(packageSize) && packageSize > 0) {
+      return { packageUnit, packageSize, baseUnit };
+    }
+  }
+
   return null;
 }
 
@@ -275,6 +352,8 @@ function extractPoDataFromSheet(
   notes: string;
   items: {
     description: string;
+    partNo?: string | null;
+    manufacturer?: string | null;
     qty: number;
     unit: string;
     unitPrice: number;
@@ -494,15 +573,35 @@ function extractPoDataFromSheet(
   }
 
   const colMap: Record<string, number | undefined> = {};
+  let descColEnd = 1;
+  let pkgColEnd = 0;
 
   for (const [cStr, h] of Object.entries(headers)) {
     const c = Number(cStr);
+    if (colMap.DESCRIPTIONS !== undefined && c > colMap.DESCRIPTIONS && c <= descColEnd) {
+      continue;
+    }
+    if (colMap.PACKAGE !== undefined && c > colMap.PACKAGE && c <= pkgColEnd) {
+      continue;
+    }
     const { main: m, combined: cb } = h;
     if (m === "NO" && !colMap.NO) colMap.NO = c;
-    else if ((cb.includes("DESCRIPTION") || cb.includes("NAMA BARANG")) && !colMap.DESCRIPTIONS)
+    else if ((cb.includes("DESCRIPTION") || cb.includes("NAMA BARANG")) && !colMap.DESCRIPTIONS) {
       colMap.DESCRIPTIONS = c;
-    else if ((cb.includes("PACKAGE") || cb.includes("KEMASAN")) && !colMap.PACKAGE)
+      descColEnd = getHeaderSpanEnd(worksheet, headerRow, c, headers);
+    }
+    else if ((cb.includes("PART NO") || cb.includes("PART NUMBER") || cb.includes("PART_NO") || cb.includes("PARTNO") || cb.includes("PART.NO")) && !colMap.PART_NO)
+      colMap.PART_NO = c;
+    else if ((cb.includes("MANUFACTURER") || cb.includes("MAKER") || cb.includes("PRODUCER")) && !colMap.MANUFACTURER)
+      colMap.MANUFACTURER = c;
+    else if (
+      (cb.includes("PACKAGING") || cb.includes("PACKAGE") || cb.includes("KEMASAN")) &&
+      !isTotalPackageHeader(cb) &&
+      !colMap.PACKAGE
+    ) {
       colMap.PACKAGE = c;
+      pkgColEnd = getHeaderSpanEnd(worksheet, headerRow, c, headers);
+    }
     else if ((cb.includes("SPECIFICATION") || cb.includes("SPESIFIKASI")) && !colMap.SPECIFICATION)
       colMap.SPECIFICATION = c;
     else if (
@@ -516,30 +615,61 @@ function extractPoDataFromSheet(
       !cb.includes("SUB TOTAL")
     )
       colMap.AMOUNT = c;
-  }
-
-  if (!colMap.PACKAGE && colMap.SPECIFICATION) {
-    colMap.PACKAGE = colMap.SPECIFICATION;
+    else if ((cb === "QTY" || cb.startsWith("QTY ") || cb.endsWith(" QTY") || m === "QTY") && !colMap.EXPLICIT_QTY)
+      colMap.EXPLICIT_QTY = c;
+    else if ((cb === "UNIT" || cb.startsWith("UNIT ") || cb.endsWith(" UNIT") || m === "UNIT" || cb === "SATUAN") && !colMap.EXPLICIT_UNIT)
+      colMap.EXPLICIT_UNIT = c;
   }
 
   const descColIdx = colMap.DESCRIPTIONS ?? 1;
+  if (!colMap.DESCRIPTIONS) {
+    descColEnd = descColIdx;
+  }
   const priceColIdx = colMap["UNIT PRICE"] ?? 25;
+
+  const STOP_DESC = [
+    "NOTES", "USAGE FOR", "REMARKS:", "TERMS OF PAYMENT",
+    "USE BY DEPT", "USE BY DEPARTMENT", "REMARKS",
+  ];
 
   // ── Klasifikasi QTY/UNIT berbasis DATA (bukan header) ──────────────────────
   const PACKAGE_UNITS = ["PAIL", "CAN", "DRUM", "GALON", "GALLON", "BUCKET", "PACK", "BOX", "PCS", "PIEC", "BOTOL", "TUBE"];
   const BASE_UNITS = ["KG", "KGS", "LT", "LTR", "LITER", "L", "ML", "GR", "GRM", "GRAM"];
 
-  const scanRows = Math.min(15, worksheet.rowCount - headerRow);
+  const scanRows = Math.min(60, worksheet.rowCount - headerRow);
   const colStats: Record<number, { numeric: number; text: number }> = {};
-  for (let c = descColIdx + 1; c < priceColIdx; c++) {
+  for (let c = descColEnd + 1; c < priceColIdx; c++) {
     const hStr = (headers[c]?.combined || "").toUpperCase();
-    if (hStr.includes("PACKAGE") || hStr.includes("KEMASAN")) continue;
+    if (
+      (colMap.PACKAGE !== undefined && c >= colMap.PACKAGE && c <= pkgColEnd) ||
+      ((hStr.includes("PACKAGE") || hStr.includes("PACKAGING") || hStr.includes("KEMASAN")) && !isTotalPackageHeader(hStr)) ||
+      hStr.includes("DESCRIPTION") ||
+      hStr.includes("NAMA BARANG") ||
+      hStr.includes("PART") ||
+      hStr.includes("MANUFACTURER") ||
+      hStr.includes("MAKER") ||
+      c === colMap.PART_NO ||
+      c === colMap.MANUFACTURER
+    )
+      continue;
     colStats[c] = { numeric: 0, text: 0 };
   }
   for (let i = 1; i <= scanRows; i++) {
     const r = headerRow + i;
     if (r > worksheet.rowCount) break;
-    for (let c = descColIdx + 1; c < priceColIdx; c++) {
+    if (rowHasSubTotal(worksheet, r, priceColIdx + 2)) break;
+
+    let rowDescStr = "";
+    for (let dc = descColIdx; dc <= descColEnd; dc++) {
+      const candidate = getCellStr(worksheet, r, dc);
+      if (candidate) {
+        rowDescStr = candidate.toUpperCase();
+        break;
+      }
+    }
+    if (rowDescStr && STOP_DESC.some((s) => rowDescStr === s || rowDescStr.startsWith(s))) break;
+
+    for (let c = descColEnd + 1; c < priceColIdx; c++) {
       if (!colStats[c]) continue;
       const raw = getRawCellValue(worksheet, r, c);
       if (raw === null || raw === undefined) continue;
@@ -559,7 +689,7 @@ function extractPoDataFromSheet(
   }
 
   const allCols: { type: "qty" | "unit"; col: number }[] = [];
-  for (let c = descColIdx + 1; c < priceColIdx; c++) {
+  for (let c = descColEnd + 1; c < priceColIdx; c++) {
     const st = colStats[c];
     if (!st) continue;
     if (st.numeric === 0 && st.text === 0) continue;
@@ -602,66 +732,144 @@ function extractPoDataFromSheet(
     if (!pkgPair && qtyUnitPairs[1]) pkgPair = qtyUnitPairs[1];
   }
 
-  colMap.BASE_QTY = basePair?.qtyCol;
-  colMap.BASE_UNIT = basePair?.unitCol ?? undefined;
-  colMap.PKG_QTY = pkgPair?.qtyCol;
-  colMap.PKG_UNIT = pkgPair?.unitCol ?? undefined;
+  // Jika terdapat kolom PART NO / MANUFACTURER (seperti format Toyota Tsusho),
+  // utamakan kolom eksplisit QTY & UNIT jika ada
+  if (colMap.PART_NO || colMap.MANUFACTURER) {
+    colMap.BASE_QTY = colMap.EXPLICIT_QTY || (colMap.MANUFACTURER ? colMap.MANUFACTURER + 1 : basePair?.qtyCol);
+    colMap.BASE_UNIT = colMap.EXPLICIT_UNIT || (colMap.MANUFACTURER ? colMap.MANUFACTURER + 2 : (basePair?.unitCol ?? undefined));
+    colMap.PKG_QTY = undefined;
+    colMap.PKG_UNIT = undefined;
+  } else {
+    colMap.BASE_QTY = basePair?.qtyCol;
+    colMap.BASE_UNIT = basePair?.unitCol ?? undefined;
+    colMap.PKG_QTY = pkgPair?.qtyCol;
+    colMap.PKG_UNIT = pkgPair?.unitCol ?? undefined;
+  }
 
   // ── 3. Extract Items ───────────────────────────────────────────────────────
-  const STOP_DESC = [
-    "NOTES", "USAGE FOR", "REMARKS:", "TERMS OF PAYMENT",
-    "USE BY DEPT", "USE BY DEPARTMENT", "REMARKS",
-  ];
-
   const items: {
     description: string;
+    partNo: string | null;
+    manufacturer: string | null;
     qty: number;
     unit: string;
     unitPrice: number;
     packageQty: number | null;
     packageUnit: string | null;
     packageSize: number | null;
+    notes?: string | null;
   }[] = [];
 
+  let lastItemKept: (typeof items)[0] | null = null;
+  let lastItemSkipped = false;
+  let lastNoVal: string | null = null;
+
   for (let r = headerRow + 1; r <= worksheet.rowCount; r++) {
-    const descRaw = getRawCellValue(worksheet, r, descColIdx);
+    let descRaw = getRawCellValue(worksheet, r, descColIdx);
+    if ((descRaw === null || descRaw === undefined || String(descRaw).trim() === "") && descColEnd > descColIdx) {
+      for (let dc = descColIdx + 1; dc <= descColEnd; dc++) {
+        const candidate = getRawCellValue(worksheet, r, dc);
+        if (candidate !== null && candidate !== undefined && String(candidate).trim() !== "") {
+          descRaw = candidate;
+          break;
+        }
+      }
+    }
     if (descRaw === null || descRaw === undefined) continue;
 
-    const descStr = String(descRaw).trim();
-    if (!descStr) continue;
-    const descUpper = descStr.toUpperCase();
+    const descRawStr = String(descRaw).trim();
+    if (!descRawStr) continue;
+    const descStr = cleanItemDescription(descRawStr);
+    const descUpper = descRawStr.toUpperCase();
 
     if (STOP_DESC.some((s) => descUpper === s || descUpper.startsWith(s))) break;
 
     const amountCol = colMap.AMOUNT ?? 15;
     if (rowHasSubTotal(worksheet, r, amountCol + 2)) break;
 
-    const noVal = cleanValue(getSmartCellValue(worksheet, r, colMap.NO));
+    const noCol = colMap.NO || 2;
+    const noCell = worksheet.getRow(r).getCell(noCol);
+    let rawNo = cleanValue(getSmartCellValue(worksheet, r, noCol));
+    const noVal = (rawNo !== null && rawNo !== undefined && String(rawNo).trim() !== "") ? String(rawNo).trim() : null;
+
     if (noVal === null && ["TOTAL", "PPN", "VAT", "TAX", "SUBTOTAL"].some((kw) => descUpper.includes(kw))) break;
 
-    // ── Baca package info dari kolom PACKAGE (e.g. "1 pail = 16 kg") ─────────
-    let pkgInfoFromCell: ReturnType<typeof parsePackageInfo> = null;
-    if (colMap.PACKAGE) {
-      let pkgRaw = getCellStr(worksheet, r, colMap.PACKAGE);
-      // Jika kolom PACKAGE terpisah menjadi beberapa sel (e.g. "1 pail =" | "4" | "kg" seperti di PO 0980)
-      if (pkgRaw && !/\d+/.test(pkgRaw.replace(/^1\s*/, ""))) {
-        const next1 = getCellStr(worksheet, r, (colMap.PACKAGE || 0) + 1);
-        const next2 = getCellStr(worksheet, r, (colMap.PACKAGE || 0) + 2);
-        pkgRaw = `${pkgRaw} ${next1} ${next2}`.trim();
-      }
-      pkgInfoFromCell = parsePackageInfo(pkgRaw);
-    }
+    const qtyCol = colMap.BASE_QTY || colMap.EXPLICIT_QTY || 8;
+    const qtyCell = worksheet.getRow(r).getCell(qtyCol);
+
+    const isNoMergedContinuation = noCell.isMerged && Boolean(noCell.master && Number(noCell.master.row) < r);
+    const isQtyMergedContinuation = qtyCell.isMerged && Boolean(qtyCell.master && Number(qtyCell.master.row) < r);
+    const isSameNo = Boolean(noVal && lastNoVal && noVal === lastNoVal);
+    const isOriginText = /^\s*(?:Made\s*In|Country\s*Of\s*Origin)\b/i.test(descRawStr);
+    const isSupplierOrSourceText = /^\s*(?:Supplier|Vendor|Maker|Source|Distributor|Principal)\s*:/i.test(descRawStr);
+    const isColorText = /^\s*Color\s*:/i.test(descRawStr);
+    const isMatSpecText = /^\s*(?:\(SWCH|\(?Mat'l|Material\s*:)/i.test(descRawStr) && (!noVal || isSameNo);
 
     const rawBaseQty = cleanValue(getSmartCellValue(worksheet, r, colMap.BASE_QTY), true);
     const rawPkgQty = cleanValue(getSmartCellValue(worksheet, r, colMap.PKG_QTY), true);
-
-    // ── Tentukan qty, unit, packageQty, packageUnit ────────────────────────
-    // Priority: gunakan data dari kedua kolom jika ada
     const baseQtyNum = rawBaseQty !== null ? Number(rawBaseQty) : 0;
     const pkgQtyNum = rawPkgQty !== null ? Number(rawPkgQty) : 0;
+    const isZeroQty = (rawBaseQty !== null || rawPkgQty !== null) && baseQtyNum <= 0 && pkgQtyNum <= 0;
+    const isNoBlankContinuation = !noVal && isZeroQty;
+    const hasOwnPositiveQty = !isQtyMergedContinuation && (baseQtyNum > 0 || pkgQtyNum > 0);
+    const isSameNoContinuation = isSameNo && !hasOwnPositiveQty;
 
-    // Untuk PO SRI-PUD: qty di PO = base unit (kg/ltr), packageQty = pail/can
-    // Untuk PO PA-CS (tanpa package col): qty = base unit saja
+    const isContinuation =
+      isNoMergedContinuation ||
+      isQtyMergedContinuation ||
+      isSameNoContinuation ||
+      isOriginText ||
+      isSupplierOrSourceText ||
+      isColorText ||
+      isMatSpecText ||
+      isNoBlankContinuation;
+
+    if (isContinuation) {
+      if (lastItemKept) {
+        if (isColorText) {
+          lastItemKept.description = composeCompositeItemName(lastItemKept.description, undefined, descRawStr);
+        }
+        lastItemKept.notes = (lastItemKept.notes ? `${lastItemKept.notes} | ` : "") + descRawStr;
+        continue;
+      }
+      if (lastItemSkipped) {
+        continue;
+      }
+    }
+
+    if (noVal) lastNoVal = noVal;
+
+    // ── Baca Part No & Manufacturer jika ada (format Toyota Tsusho dsb) ────────
+    const partNoVal = colMap.PART_NO ? getSmartCellValue(worksheet, r, colMap.PART_NO) : null;
+    const partNo = partNoVal && String(partNoVal).trim() !== ":" ? String(partNoVal).trim() : null;
+    const mfrVal = colMap.MANUFACTURER ? getSmartCellValue(worksheet, r, colMap.MANUFACTURER) : null;
+    const manufacturer = mfrVal && String(mfrVal).trim() !== ":" ? String(mfrVal).trim() : null;
+
+    // ── Baca package info dari kolom PACKAGE / PACKAGING SPEC (e.g. "1 pail = 16 kg", "4 kg/pail") ──
+    let pkgInfoFromCell: ReturnType<typeof parsePackageInfo> = null;
+    const pkgLookupCol = colMap.PACKAGE ?? colMap.SPECIFICATION;
+    if (pkgLookupCol) {
+      const pkgRaw = getCellStr(worksheet, r, pkgLookupCol);
+      pkgInfoFromCell = parsePackageInfo(pkgRaw);
+      if (!pkgInfoFromCell && colMap.PACKAGE && pkgColEnd > colMap.PACKAGE) {
+        const spanParts: string[] = [];
+        for (let pc = colMap.PACKAGE; pc <= pkgColEnd; pc++) {
+          const pv = getCellStr(worksheet, r, pc);
+          if (pv) spanParts.push(pv);
+        }
+        if (spanParts.length > 0) {
+          pkgInfoFromCell = parsePackageInfo(spanParts.join(" "));
+        }
+      }
+      // Jika kolom PACKAGE terpisah menjadi beberapa sel (e.g. "1 pail =" | "4" | "kg" seperti di PO 0980)
+      if (!pkgInfoFromCell && pkgRaw && !/\d+/.test(pkgRaw.replace(/^1\s*/, ""))) {
+        const next1 = getCellStr(worksheet, r, pkgLookupCol + 1);
+        const next2 = getCellStr(worksheet, r, pkgLookupCol + 2);
+        pkgInfoFromCell = parsePackageInfo(`${pkgRaw} ${next1} ${next2}`.trim());
+      }
+    }
+
+    // ── Tentukan qty, unit, packageQty, packageUnit ────────────────────────
     let qty: number;
     let unit: string;
     let packageQty: number | null = null;
@@ -675,34 +883,46 @@ function extractPoDataFromSheet(
 
       // Jika base qty diisi dan bernilai 0 (misal di template tercetak 0 kg), berarti barang tidak diorder → skip
       if (rawBaseQty !== null && baseQtyNum <= 0) {
+        lastItemKept = null;
+        lastItemSkipped = true;
         continue;
       }
 
       if (baseQtyNum > 0 && pkgInfoFromCell.packageSize > 0) {
         qty = baseQtyNum;
         unit = (String(cleanValue(getSmartCellValue(worksheet, r, colMap.BASE_UNIT)) ?? pkgInfoFromCell.baseUnit)).trim() || pkgInfoFromCell.baseUnit;
-        // Hitung packageQty secara akurat dari baseQty / packageSize (mencegah salah rumus di Excel seperti K21/15)
         packageQty = Math.round((baseQtyNum / pkgInfoFromCell.packageSize) * 100) / 100;
       } else if (pkgQtyNum > 0 && pkgInfoFromCell.packageSize > 0) {
         packageQty = pkgQtyNum;
         qty = Math.round(pkgQtyNum * pkgInfoFromCell.packageSize);
         unit = pkgInfoFromCell.baseUnit;
       } else {
-        // Keduanya 0 → skip baris ini
+        lastItemKept = null;
+        lastItemSkipped = true;
         continue;
       }
     } else {
-      // Tidak ada kolom PACKAGE (PA-CS style) → gunakan base qty/unit saja
+      // Tidak ada kolom PACKAGE konversi (PA-CS style, Toyota Tsusho style, atau Sankyo spec style)
       const combinedQty = rawBaseQty ?? rawPkgQty ?? 0;
       qty = Number(combinedQty);
-      if (qty <= 0) continue;
+      if (qty <= 0) {
+        lastItemKept = null;
+        lastItemSkipped = true;
+        continue;
+      }
 
       const rawUnit =
         cleanValue(getSmartCellValue(worksheet, r, colMap.BASE_UNIT)) ??
         cleanValue(getSmartCellValue(worksheet, r, colMap.PKG_UNIT)) ??
-        "kg";
-      unit = String(rawUnit).trim() || "kg";
+        (partNo || manufacturer ? "pcs" : "kg");
+      let candidateUnit = String(rawUnit).trim();
+      if (!candidateUnit || candidateUnit.length > 15 || candidateUnit.includes("[object") || candidateUnit.includes("Door")) {
+        candidateUnit = partNo || manufacturer ? "pcs" : "kg";
+      }
+      unit = candidateUnit;
     }
+
+    lastItemSkipped = false;
 
     const rawPrice = getSmartCellValue(worksheet, r, colMap["UNIT PRICE"]);
     const unitPrice =
@@ -710,15 +930,31 @@ function extractPoDataFromSheet(
         ? parseFloat(String(rawPrice).replace(/[^0-9.]/g, "")) || 0
         : 0;
 
-    items.push({
-      description: descStr,
+    const specRaw = !pkgInfoFromCell && colMap.SPECIFICATION
+      ? getCellStr(worksheet, r, colMap.SPECIFICATION)
+      : "";
+    const spec = specRaw && !specRaw.toLowerCase().includes("pail =") && !specRaw.toLowerCase().includes("can =") ? specRaw : "";
+
+    const composedDesc = composeCompositeItemName(descStr, spec);
+
+    let itemNotes = "";
+    if (partNo) itemNotes += `Part No: ${partNo}`;
+    if (manufacturer) itemNotes += (itemNotes ? " | " : "") + `Manufacturer: ${manufacturer}`;
+    if (spec) itemNotes += (itemNotes ? " | " : "") + `Spec: ${spec}`;
+
+    lastItemKept = {
+      description: composedDesc,
+      partNo,
+      manufacturer,
       qty,
       unit,
       unitPrice,
       packageQty: packageQty !== null ? packageQty : null,
       packageUnit,
       packageSize,
-    });
+      notes: itemNotes || null,
+    };
+    items.push(lastItemKept);
   }
 
   // ── 4. Scan Footer / Metadata Info (Dept, Usage For, Delivery Finish, Quotation Remarks) ──
@@ -768,11 +1004,11 @@ function extractPoDataFromSheet(
       }
 
       // QUOTATION / REMARKS
-      if (!notes && (valUpper.includes("PRICE AS PER YOUR QUOTATION") || valUpper.includes("QUOTATION") || valUpper.includes("REMARKS:"))) {
+      if (!notes && (valUpper.includes("AS PER YOUR QUOTATION") || valUpper.includes("QUOTATION") || valUpper.includes("REMARKS:"))) {
         let combinedQuote = cellVal;
         for (let offset = 1; offset <= 8; offset++) {
           const v = getCellStr(worksheet, r, c + offset);
-          if (v && ![":", ""].includes(v)) {
+          if (v && ![":", ""].includes(v) && !combinedQuote.includes(v)) {
             combinedQuote = `${combinedQuote} ${v}`.trim();
           }
         }
@@ -811,16 +1047,30 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const files = formData.getAll("file") as File[];
+    const lockedSupplierId = (formData.get("lockedSupplierId") as string | null)?.trim() || "";
     if (!files || files.length === 0) {
       return NextResponse.json({ error: "Upload minimal satu file Excel PO" }, { status: 400 });
     }
 
-    const [dbSuppliers, dbItems, dbWarehouses, existingPOs] = await Promise.all([
+    const [dbSuppliers, dbItems, dbAliases, dbWarehouses, existingPOs] = await Promise.all([
       prisma.supplier.findMany({ where: { isActive: true } }),
       prisma.item.findMany({ where: { isActive: true } }),
+      prisma.itemAlias.findMany({ include: { item: true } }),
       prisma.warehouse.findMany({ where: { isActive: true } }),
       prisma.purchaseOrder.findMany({ select: { poNumber: true } }),
     ]);
+
+    const lockedSupplier = lockedSupplierId
+      ? dbSuppliers.find((s) => s.id === lockedSupplierId) || null
+      : null;
+
+    const aliasToItemMap = new Map<string, (typeof dbItems)[number]>();
+    for (const a of dbAliases) {
+      if (a.item && a.item.isActive) {
+        aliasToItemMap.set(a.aliasNorm, a.item);
+        aliasToItemMap.set(a.alias.trim().toUpperCase(), a.item);
+      }
+    }
 
     const existingPoSet = new Set(existingPOs.map((p) => p.poNumber.toUpperCase()));
     const usedItemCodes = new Set(dbItems.map((i) => i.code.toUpperCase()));
@@ -840,6 +1090,7 @@ export async function POST(req: NextRequest) {
     }
 
     const resultPOs: any[] = [];
+    const failedFiles: { fileName: string; reason: string }[] = [];
     let totalNewSuppliers = 0;
     let totalNewItems = 0;
     let totalDuplicates = 0;
@@ -854,120 +1105,178 @@ export async function POST(req: NextRequest) {
     }
 
     for (const file of files) {
-      const arrayBuffer = await file.arrayBuffer();
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(arrayBuffer as any);
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const workbook = new ExcelJS.Workbook();
+        await workbook.xlsx.load(arrayBuffer as any);
 
-      for (const worksheet of workbook.worksheets) {
-        // Pass filename as fallback for PO number extraction
-        const extracted = extractPoDataFromSheet(worksheet, file.name);
-        if (!extracted.poNumber || extracted.items.length === 0) continue;
+        let fileParsedCount = 0;
 
-        const isDuplicateInDb = existingPoSet.has(extracted.poNumber.toUpperCase());
-        if (isDuplicateInDb) totalDuplicates++;
+        for (const worksheet of workbook.worksheets) {
+          // Pass filename as fallback for PO number extraction
+          const extracted = extractPoDataFromSheet(worksheet, file.name);
+          if (!extracted.poNumber || extracted.items.length === 0) continue;
+          fileParsedCount++;
 
-        // Supplier
-        const supName = (extracted.supplier || "Supplier Excel").trim();
-        const supKey = supName.toLowerCase();
-        const matchedSup = dbSuppliers.find(
-          (s) =>
-            s.name.toLowerCase().includes(supKey) ||
-            supKey.includes(s.name.toLowerCase())
-        );
-        const supplierStatus = matchedSup ? "EXISTING" : "NEW_AUTO_CREATE";
-        if (!matchedSup && !batchSupCache.has(supKey)) {
-          const autoSupCode = getNextAutoCode(usedSupCodes, "SUP-AUTO");
-          batchSupCache.set(supKey, autoSupCode);
-          totalNewSuppliers++;
-        }
+          const isDuplicateInDb = existingPoSet.has(extracted.poNumber.toUpperCase());
+          if (isDuplicateInDb) totalDuplicates++;
 
-        // Warehouse matching
-        const whName = extracted.warehouseName;
-        const whKey = whName.toLowerCase();
-        const matchedWh = dbWarehouses.find((w) => w.name.toLowerCase() === whKey || w.name.toLowerCase().includes(whKey));
-        let suggestedWhCode = matchedWh ? matchedWh.code : "";
-        if (!matchedWh) {
-          if (whKey.includes("plant 1") && !usedWhCodes.has("WH-PLANT1")) suggestedWhCode = "WH-PLANT1";
-          else if (whKey.includes("plant 2") && !usedWhCodes.has("WH-PLANT2")) suggestedWhCode = "WH-PLANT2";
-          else if (whKey.includes("preparation") && !usedWhCodes.has("WH-PREP")) suggestedWhCode = "WH-PREP";
-          else suggestedWhCode = getNextAutoCode(usedWhCodes, "WH-AUTO");
-          usedWhCodes.add(suggestedWhCode.toUpperCase());
-        }
+          // Supplier: kunci ke lockedSupplier jika dipilih user
+          let supName = (extracted.supplier || "Supplier Excel").trim();
+          let matchedSup = lockedSupplier;
+          if (!matchedSup) {
+            const supKey = supName.toLowerCase();
+            matchedSup =
+              dbSuppliers.find(
+                (s) =>
+                  s.name.toLowerCase().includes(supKey) ||
+                  supKey.includes(s.name.toLowerCase())
+              ) || null;
+          }
+          if (matchedSup) {
+            supName = matchedSup.name;
+          } else {
+            supName = formatStandardSupplierName(supName);
+          }
 
-        // Items — gunakan normalizeName untuk matching
-        const processedItems = extracted.items.map((item) => {
-          const itemKey = normalizeName(item.description);
-          let matchedItem = dbItems.find(
-            (i) =>
-              itemKey === normalizeName(i.name) ||
-              itemKey.includes(normalizeName(i.name)) ||
-              itemKey.includes(i.code.toLowerCase()) ||
-              normalizeName(i.name).includes(itemKey)
-          );
-          // Fuzzy fallback: contains-based untuk typo minor
-          if (!matchedItem) {
-            matchedItem = dbItems.find(
-              (i) => {
+          const supKey = supName.toLowerCase();
+          const supplierStatus = matchedSup ? "EXISTING" : "NEW_AUTO_CREATE";
+          if (!matchedSup && !batchSupCache.has(supKey)) {
+            const autoSupCode = generateSmartSupplierCode(supName, usedSupCodes);
+            batchSupCache.set(supKey, autoSupCode);
+            totalNewSuppliers++;
+          }
+
+          // Warehouse matching
+          const whName = extracted.warehouseName;
+          const whKey = whName.toLowerCase();
+          const matchedWh = dbWarehouses.find((w) => w.name.toLowerCase() === whKey || w.name.toLowerCase().includes(whKey));
+          let suggestedWhCode = matchedWh ? matchedWh.code : "";
+          if (!matchedWh) {
+            if ((whKey.includes("ppic") || whKey.includes("child") || whKey.includes("assy") || whKey.includes("assembly")) && !usedWhCodes.has("WH-PPIC")) suggestedWhCode = "WH-PPIC";
+            else if (whKey.includes("plant 1") && !usedWhCodes.has("WH-PLANT1")) suggestedWhCode = "WH-PLANT1";
+            else if (whKey.includes("plant 2") && !usedWhCodes.has("WH-PLANT2")) suggestedWhCode = "WH-PLANT2";
+            else if (whKey.includes("preparation") && !usedWhCodes.has("WH-PREP")) suggestedWhCode = "WH-PREP";
+            else suggestedWhCode = getNextAutoCode(usedWhCodes, "WH-AUTO");
+            usedWhCodes.add(suggestedWhCode.toUpperCase());
+          }
+
+          // Items — prioritaskan ItemAlias & exact match (hindari fuzzy liar saat lockedSupplier aktif)
+          const processedItems = extracted.items.map((item) => {
+            const rawUpper = item.description.trim().toUpperCase();
+            const partUpper = item.partNo ? item.partNo.trim().toUpperCase() : "";
+            const itemKey = normalizeName(item.description);
+
+            let matchedItem =
+              aliasToItemMap.get(itemKey) ||
+              aliasToItemMap.get(rawUpper) ||
+              (partUpper ? aliasToItemMap.get(partUpper) : undefined);
+
+            if (!matchedItem) {
+              matchedItem = dbItems.find((i) => {
+                const normDb = normalizeName(i.name);
+                const codeUp = i.code.toUpperCase();
+                const paintUp = i.paintingCode ? i.paintingCode.toUpperCase() : "";
+                return (
+                  itemKey === normDb ||
+                  rawUpper === codeUp ||
+                  (paintUp !== "" && rawUpper === paintUp) ||
+                  (partUpper !== "" && (partUpper === codeUp || (paintUp !== "" && partUpper === paintUp)))
+                );
+              });
+            }
+
+            // Hanya jalankan fuzzy fallback jika tidak dalam mode lockedSupplier
+            if (!matchedItem && !lockedSupplier) {
+              matchedItem = dbItems.find((i) => {
                 const ni = normalizeName(i.name);
-                return itemKey.includes(ni) || ni.includes(itemKey) ||
-                  (itemKey.length > 10 && ni.length > 10 &&
-                   (itemKey.substring(0,10) === ni.substring(0,10) ||
-                    itemKey.substring(itemKey.length-10) === ni.substring(ni.length-10)));
-              }
-            );
-          }
-          const itemStatus = matchedItem ? "EXISTING" : "NEW_AUTO_CREATE";
-          if (!matchedItem && !batchItemCache.has(itemKey)) {
-            const autoItemCode = getNextAutoCode(usedItemCodes, "ITM-AUTO");
-            batchItemCache.set(itemKey, autoItemCode);
-            totalNewItems++;
-          }
-          // Fallback ke Master Item jika info kemasan belum terisi dari Excel
-          const finalPackageUnit = item.packageUnit || matchedItem?.packageUnit || null;
-          const finalPackageSize = item.packageSize || (matchedItem?.packageSize ? Number(matchedItem.packageSize) : null);
-          const finalPackageQty = item.packageQty != null
-            ? item.packageQty
-            : finalPackageSize && finalPackageSize > 0
-              ? Math.round((item.qty / finalPackageSize) * 100) / 100
-              : null;
+                return (
+                  itemKey.includes(ni) ||
+                  ni.includes(itemKey) ||
+                  (itemKey.length > 10 &&
+                    ni.length > 10 &&
+                    (itemKey.substring(0, 10) === ni.substring(0, 10) ||
+                      itemKey.substring(itemKey.length - 10) === ni.substring(ni.length - 10)))
+                );
+              });
+            }
 
-          return {
-            description: item.description,
-            qty: item.qty,
-            unit: item.unit,
-            unitPrice: item.unitPrice,
-            packageQty: finalPackageQty,
-            packageUnit: finalPackageUnit,
-            packageSize: finalPackageSize,
-            itemStatus,
-            matchedItemId: matchedItem ? matchedItem.id : "",
-            suggestedItemCode: matchedItem ? matchedItem.code : (batchItemCache.get(itemKey) ?? ""),
-            suggestedItemName: item.description,
-          };
-        });
+            const itemStatus = matchedItem ? "EXISTING" : "NEW_AUTO_CREATE";
+            if (!matchedItem && !batchItemCache.has(itemKey)) {
+              const autoItemCode = getNextAutoCode(usedItemCodes, "ITM-AUTO");
+              batchItemCache.set(itemKey, autoItemCode);
+              totalNewItems++;
+            }
+            // Fallback ke Master Item jika info kemasan belum terisi dari Excel
+            const finalPackageUnit = item.packageUnit || matchedItem?.packageUnit || null;
+            const finalPackageSize = item.packageSize || (matchedItem?.packageSize ? Number(matchedItem.packageSize) : null);
+            const finalPackageQty = item.packageQty != null
+              ? item.packageQty
+              : finalPackageSize && finalPackageSize > 0
+                ? Math.round((item.qty / finalPackageSize) * 100) / 100
+                : null;
 
-        resultPOs.push({
-          poNumber: extracted.poNumber,
-          poDate: extracted.poDate || null,
-          supplierName: supName,
-          supplierStatus,
-          matchedSupplierId: matchedSup ? matchedSup.id : "",
-          suggestedSupplierCode: matchedSup ? matchedSup.code : (batchSupCache.get(supKey) ?? ""),
-          suggestedSupplierName: supName,
-          supplierAddress: extracted.supplierAddress || matchedSup?.address || null,
-          supplierPhone: extracted.supplierPhone || matchedSup?.phone || null,
-          supplierContactPerson: extracted.supplierContactPerson || matchedSup?.contactPerson || null,
-          warehouseName: whName,
-          matchedWarehouseId: matchedWh ? matchedWh.id : "",
-          suggestedWarehouseCode: suggestedWhCode,
-          department: extracted.department || null,
-          purposeProject: extracted.purposeProject || null,
-          expectedDelivery: extracted.expectedDelivery || null,
-          deliveryDateType: extracted.deliveryDateType || "DATE",
-          notes: extracted.notes || null,
-          isDuplicateInDb,
-          sourceFile: file.name,
-          items: processedItems,
+            return {
+              description: item.description,
+              partNo: item.partNo || null,
+              manufacturer: item.manufacturer || null,
+              notes: (item as any).notes || null,
+              qty: item.qty,
+              unit: item.unit,
+              unitPrice: item.unitPrice,
+              packageQty: finalPackageQty,
+              packageUnit: finalPackageUnit,
+              packageSize: finalPackageSize,
+              itemStatus,
+              matchedItemId: matchedItem ? matchedItem.id : "",
+              matchedItemCode: matchedItem ? matchedItem.code : "",
+              matchedItemName: matchedItem ? matchedItem.name : "",
+              suggestedItemCode: matchedItem ? matchedItem.code : (item.partNo || (batchItemCache.get(itemKey) ?? "")),
+              suggestedItemName: matchedItem ? matchedItem.name : item.description,
+            };
+          });
+
+          resultPOs.push({
+            poNumber: extracted.poNumber,
+            poDate: extracted.poDate || null,
+            supplierName: supName,
+            supplierStatus,
+            matchedSupplierId: matchedSup ? matchedSup.id : "",
+            suggestedSupplierCode: matchedSup ? matchedSup.code : (batchSupCache.get(supKey) ?? ""),
+            suggestedSupplierName: supName,
+            currency: matchedSup?.currency || "IDR",
+            supplierAddress: extracted.supplierAddress || matchedSup?.address || null,
+            supplierPhone: extracted.supplierPhone || matchedSup?.phone || null,
+            supplierContactPerson: extracted.supplierContactPerson || matchedSup?.contactPerson || null,
+            warehouseName: whName,
+            matchedWarehouseId: matchedWh ? matchedWh.id : "",
+            suggestedWarehouseCode: suggestedWhCode,
+            department: (() => {
+              const normDept = extracted.department
+                ? normalizeDepartment(extracted.department)
+                : "-";
+              return normDept === "-" ? null : normDept;
+            })(),
+            purposeProject: extracted.purposeProject || null,
+            expectedDelivery: extracted.expectedDelivery || null,
+            deliveryDateType: extracted.deliveryDateType || "DATE",
+            notes: extracted.notes || null,
+            isDuplicateInDb,
+            sourceFile: file.name,
+            items: processedItems,
+          });
+        }
+
+        if (fileParsedCount === 0) {
+          failedFiles.push({
+            fileName: file.name,
+            reason: "Tidak ditemukan nomor PO atau baris barang yang terbaca pada file ini",
+          });
+        }
+      } catch (fileErr: any) {
+        failedFiles.push({
+          fileName: file.name,
+          reason: fileErr?.message || "Format file tidak valid atau rusak",
         });
       }
     }
@@ -980,7 +1289,9 @@ export async function POST(req: NextRequest) {
         totalNewSuppliers,
         totalNewItems,
         totalDuplicates,
+        totalFailedFiles: failedFiles.length,
       },
+      failedFiles,
       pos: resultPOs,
     });
   } catch (error: any) {

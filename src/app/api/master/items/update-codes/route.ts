@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { writeAuditLog } from "@/lib/utils";
+import { writeAuditLog, extractTextFromCellValue } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -93,10 +93,10 @@ export async function POST(req: NextRequest) {
 
     for (let r = headerRowIdx + 1; r <= worksheet.rowCount; r++) {
       const row = worksheet.getRow(r);
-      const rawId = String(row.getCell(colMap.id!).value || "").trim();
-      const rawCurrentCode = String(row.getCell(colMap.currentCode!).value || "").trim();
-      const rawNewCode = String(row.getCell(colMap.newCode!).value || "").trim().toUpperCase();
-      const rawName = String(row.getCell(colMap.name!).value || "").trim();
+      const rawId = extractTextFromCellValue(row.getCell(colMap.id!).value);
+      const rawCurrentCode = extractTextFromCellValue(row.getCell(colMap.currentCode!).value);
+      const rawNewCode = extractTextFromCellValue(row.getCell(colMap.newCode!).value).toUpperCase();
+      const rawName = extractTextFromCellValue(row.getCell(colMap.name!).value);
 
       if (!rawId && !rawCurrentCode && !rawName) continue;
 
@@ -121,9 +121,9 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      const rawPaintingCode = colMap.paintingCode ? String(row.getCell(colMap.paintingCode).value || "").trim() : undefined;
-      const rawUnit = colMap.unit ? String(row.getCell(colMap.unit).value || "").trim() : undefined;
-      const rawPkgUnitStr = colMap.packageUnit ? String(row.getCell(colMap.packageUnit).value || "").trim() : undefined;
+      const rawPaintingCode = colMap.paintingCode ? extractTextFromCellValue(row.getCell(colMap.paintingCode).value) : undefined;
+      const rawUnit = colMap.unit ? extractTextFromCellValue(row.getCell(colMap.unit).value) : undefined;
+      const rawPkgUnitStr = colMap.packageUnit ? extractTextFromCellValue(row.getCell(colMap.packageUnit).value) : undefined;
       const rawPkgSizeVal = colMap.packageSize ? row.getCell(colMap.packageSize).value : undefined;
 
       const rawPkgUnit = rawPkgUnitStr && rawPkgUnitStr !== "-" ? rawPkgUnitStr : undefined;

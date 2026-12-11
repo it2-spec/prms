@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Card, Badge, statusColor, EmptyState, Button } from "@/components/ui";
+import { formatMoney } from "@/lib/format";
 import {
   Search,
   ArrowUpDown,
@@ -62,14 +63,6 @@ function calculateProgressPercent(received: number, total: number): number {
   return Math.min(99, Math.floor((received / total) * 100));
 }
 
-function formatMoney(n: number | null | undefined): string {
-  if (n == null || isNaN(n)) return "-";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(n);
-}
 
 export type POItem = {
   id: string;

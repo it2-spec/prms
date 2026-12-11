@@ -127,6 +127,7 @@ model Supplier {
   phone         String?
   email         String?
   contactPerson String?
+  currency      String   @default("IDR") // IDR, JPY, USD
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
 
@@ -175,8 +176,24 @@ model Item {
   priceHistories     ItemPriceHistory[]
   outgoingDetails    StockOutgoingDetail[]
   initialStocks      ItemInitialStock[]
+  aliases            ItemAlias[]
 
   @@index([paintingCode])
+}
+
+// Alias barang / nama part alternatif dari supplier atau incoming
+model ItemAlias {
+  id        String   @id @default(cuid())
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  alias     String   // Nama alias asli dari vendor / incoming
+  aliasNorm String   @unique // Normalisasi huruf kapital & spasi untuk matching instan
+  source    String?  @default("RECONCILE") // RECONCILE, PO_IMPORT, MANUAL
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([itemId])
+  @@index([aliasNorm])
 }
 
 // Relasi Supplier <-> Item (opsional untuk validasi harga supplier)
@@ -286,6 +303,7 @@ model PurchaseOrder {
   expectedDelivery  DateTime?
   deliveryDateType  String?          @default("DATE") // "DATE" atau "MONTH"
   status            POStatus         @default(DRAFT)
+  currency          String           @default("IDR") // IDR, JPY, USD
   notes             String?
   purposeProject    String?          // e.g. "Additional Order / Painting Equipment"
   department        String?          // e.g. "PAINTING DEPT"

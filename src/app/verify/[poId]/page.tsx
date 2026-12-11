@@ -24,11 +24,67 @@ function formatDateShort(date: Date | string | null | undefined): string {
   }).format(new Date(date));
 }
 
-function formatMoney(n: number): string {
-  return new Intl.NumberFormat("id-ID", {
+function resolvePoCurrency(po: {
+  notes?: string | null;
+  purposeProject?: string | null;
+  supplier?: { name?: string | null; address?: string | null } | null;
+  details?: Array<{ unitPrice: any }>;
+}): { code: "IDR" | "JPY" | "USD"; symbol: string; isForeign: boolean } {
+  const suppName = (po.supplier?.name || "").toUpperCase();
+  const suppAddr = (po.supplier?.address || "").toUpperCase();
+
+  // Transaksi dengan SAKAE RIKEN KOGYO CO., LTD pasti JPY (Yen Jepang)
+  if (suppName.includes("SAKAE RIKEN")) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  // Toyota Tsusho Corporation (Japan)
+  if (
+    (suppName.includes("TOYOTA TSUSHO") && !suppName.includes("INDONESIA")) ||
+    (suppAddr.includes("JAPAN") && !suppName.includes("INDONESIA"))
+  ) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  const notesUpper = `${po.notes || ""} ${po.purposeProject || ""}`.toUpperCase();
+  if (notesUpper.includes("USD") || notesUpper.includes("US DOLLAR") || notesUpper.includes("$")) {
+    return { code: "USD", symbol: "$", isForeign: true };
+  }
+  if (notesUpper.includes("JPY") || notesUpper.includes("YEN") || notesUpper.includes("¥")) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  return { code: "IDR", symbol: "Rp", isForeign: false };
+}
+
+function formatMoney(n: number, currencyCode: "IDR" | "JPY" | "USD" = "IDR"): string {
+  if (currencyCode === "IDR") {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(n);
+  }
+  if (currencyCode === "JPY") {
+    const cleanAmount = Math.round(n * 10000) / 10000;
+    const isWhole = Math.abs(cleanAmount - Math.round(cleanAmount)) < 0.0001;
+    if (isWhole) {
+      return `¥ ${new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(Math.round(cleanAmount))}`;
+    }
+    return `¥ ${new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cleanAmount)}`;
+  }
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
+    currency: currencyCode,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(n);
 }
 
@@ -68,7 +124,9 @@ export default async function VerifyPoPage({
 
   if (!po) notFound();
 
+  const curr = resolvePoCurrency(po);
   const totalValue = po.details.reduce((s, d) => s + d.qty * Number(d.unitPrice), 0);
+  const displayTotalValue = curr.code === "JPY" ? Math.round(totalValue) : totalValue;
 
   // Verifikasi integritas hash — dibuat saat L2 (Presdir) approve
   let hashStatus: "verified" | "tampered" | "not_approved" = "not_approved";
@@ -248,7 +306,7 @@ export default async function VerifyPoPage({
               )}
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500">Total Nilai</span>
-                <span className="font-bold text-slate-900">{formatMoney(totalValue)}</span>
+                <span className="font-bold text-slate-900">{formatMoney(displayTotalValue, curr.code)}</span>
               </div>
             </div>
 
@@ -275,53 +333,121 @@ export default async function VerifyPoPage({
               <thead>
                 <tr className="text-xs text-slate-500 uppercase tracking-wider border-b border-slate-100">
                   <th className="px-6 py-3 text-left font-medium">Item</th>
+                  {po.supplier?.name?.toUpperCase().includes("TOYOTA TSUSHO") ? (
+                    <>
+                      <th className="px-4 py-3 text-center font-medium">Part No.</th>
+                      <th className="px-4 py-3 text-center font-medium">Manufacturer</th>
+                    </>
+                  ) : (
+                    <th className="px-4 py-3 text-right font-medium">Kemasan</th>
+                  )}
                   <th className="px-4 py-3 text-right font-medium">Qty</th>
-                  <th className="px-4 py-3 text-right font-medium">Kemasan</th>
                   <th className="px-4 py-3 text-right font-medium">Harga/Unit</th>
                   <th className="px-6 py-3 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {po.details.map((d, idx) => {
-                  const price = Number(d.unitPrice);
-                  const lineTotal = d.qty * price;
-                  const pkgSize = Number(d.item.packageSize ?? 1);
-                  const pkgCount = d.packageQty ?? (pkgSize > 0 ? Math.ceil(d.qty / pkgSize) : d.qty);
-                  const pkgUnit = d.packageUnit || d.item.packageUnit || "pail";
-                  const baseUnit = d.unit || d.item.unit || "kg";
+                {(() => {
+                  const curr = resolvePoCurrency(po);
+                  const isToyotaTsusho = Boolean(po.supplier?.name?.toUpperCase().includes("TOYOTA TSUSHO"));
+                  return po.details.map((d) => {
+                    const price = Number(d.unitPrice);
+                    const lineTotal = curr.code === "JPY" ? Math.round(d.qty * price) : d.qty * price;
+                    const baseUnit = d.unit || d.item.unit || "pcs";
+                    const rawPkgUnit = (d.packageUnit || d.item.packageUnit || "").trim();
+                    const pkgSize = Number(d.item.packageSize ?? 0);
 
+                    const hasPackaging = Boolean(
+                      rawPkgUnit &&
+                      rawPkgUnit.toLowerCase() !== baseUnit.toLowerCase() &&
+                      (pkgSize > 1 || (d.packageQty !== null && d.packageQty !== undefined && d.packageQty > 0))
+                    );
+
+                    const calculatedCount = hasPackaging
+                      ? (d.packageQty ?? (pkgSize > 0 ? Math.ceil(d.qty / pkgSize) : null))
+                      : null;
+
+                    let partNo = "-";
+                    let manufacturer = "-";
+                    let cleanUnit = baseUnit;
+                    if (["Aoyama", "Kantokasei", "Japan"].some(kw => cleanUnit.includes(kw))) {
+                      manufacturer = cleanUnit;
+                      cleanUnit = "pcs";
+                    }
+                    if (d.notes) {
+                      const pMatch = d.notes.match(/Part\s*No\.?\s*:\s*([^|;,\n]+)/i);
+                      if (pMatch) partNo = pMatch[1].trim();
+                      const mMatch = d.notes.match(/(?:Manufacturer|Maker|Mfr)\s*:\s*([^|;,\n]+)/i);
+                      if (mMatch) manufacturer = mMatch[1].trim();
+                    }
+                    if ((partNo === "-" || !partNo) && d.item.code && !d.item.code.startsWith("ITM-AUTO")) {
+                      partNo = d.item.code;
+                    }
+                    if ((manufacturer === "-" || !manufacturer) && d.item.description) {
+                      manufacturer = d.item.description.replace(/^Manufacturer\s*:\s*/i, "").trim();
+                    }
+
+                    return (
+                      <tr key={d.id} className="hover:bg-slate-50/50">
+                        <td className="px-6 py-3">
+                          <p className="font-medium text-slate-800">{d.item.name}</p>
+                          {d.item.code && d.item.code !== d.item.name && (
+                            <p className="text-xs text-slate-400 font-mono">{d.item.code}</p>
+                          )}
+                        </td>
+                        {isToyotaTsusho ? (
+                          <>
+                            <td className="px-4 py-3 text-center text-slate-700 font-mono text-xs">
+                              {partNo}
+                            </td>
+                            <td className="px-4 py-3 text-center text-slate-700 text-xs">
+                              {manufacturer}
+                            </td>
+                          </>
+                        ) : (
+                          <td className="px-4 py-3 text-right text-slate-500 text-xs">
+                            {hasPackaging ? (
+                              <>
+                                <span className="font-medium text-slate-700">{calculatedCount?.toLocaleString("id-ID")} {rawPkgUnit}</span>
+                                {pkgSize > 1 && (
+                                  <span className="block text-slate-400 text-[11px]">
+                                    1 {rawPkgUnit} = {pkgSize} {baseUnit}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                        )}
+                        <td className="px-4 py-3 text-right font-medium text-slate-700">
+                          {d.qty.toLocaleString("id-ID")} {isToyotaTsusho ? cleanUnit : baseUnit}
+                        </td>
+                        <td className="px-4 py-3 text-right text-slate-600">
+                          {formatMoney(price, curr.code)}
+                        </td>
+                        <td className="px-6 py-3 text-right font-semibold text-slate-800">
+                          {formatMoney(lineTotal, curr.code)}
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
+              </tbody>
+              <tfoot>
+                {(() => {
+                  const curr = resolvePoCurrency(po);
                   return (
-                    <tr key={d.id} className="hover:bg-slate-50/50">
-                      <td className="px-6 py-3">
-                        <p className="font-medium text-slate-800">{d.item.name}</p>
-                        <p className="text-xs text-slate-400 font-mono">{d.item.code}</p>
+                    <tr className="border-t-2 border-slate-200 bg-slate-50">
+                      <td colSpan={4} className="px-6 py-3 text-right font-bold text-slate-700 text-sm uppercase tracking-wide">
+                        Total Nilai PO ({curr.code})
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-700">
-                        {d.qty.toLocaleString("id-ID")} {baseUnit}
-                      </td>
-                      <td className="px-4 py-3 text-right text-slate-500 text-xs">
-                        {pkgCount} {pkgUnit}
-                        {pkgSize > 1 && <span className="block text-slate-400">1 {pkgUnit} = {pkgSize} {baseUnit}</span>}
-                      </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
-                        {new Intl.NumberFormat("id-ID").format(price)}
-                      </td>
-                      <td className="px-6 py-3 text-right font-semibold text-slate-800">
-                        {new Intl.NumberFormat("id-ID").format(lineTotal)}
+                      <td className="px-6 py-3 text-right font-bold text-slate-900 text-base">
+                        {formatMoney(displayTotalValue, curr.code)}
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-slate-200 bg-slate-50">
-                  <td colSpan={4} className="px-6 py-3 text-right font-bold text-slate-700 text-sm uppercase tracking-wide">
-                    Total Nilai PO
-                  </td>
-                  <td className="px-6 py-3 text-right font-bold text-slate-900 text-base">
-                    {formatMoney(totalValue)}
-                  </td>
-                </tr>
+                })()}
               </tfoot>
             </table>
           </div>

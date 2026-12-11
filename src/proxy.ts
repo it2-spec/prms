@@ -3,7 +3,7 @@ import { jwtVerify } from "jose";
 
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret");
 
-const publicPaths = ["/login", "/verify", "/manifest", "/sw.js"];
+const publicPaths = ["/login", "/verify", "/manifest", "/sw.js", "/api/external"];
 
 const roleHome: Record<string, string> = {
   PURCHASING: "/purchasing",

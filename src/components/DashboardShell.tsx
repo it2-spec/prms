@@ -120,9 +120,14 @@ export default function DashboardShell({
             </button>
           )}
 
-          <Link href={`/${user.role.toLowerCase()}`} className="flex items-center gap-2.5 ml-1">
-            <img className="h-8 w-auto object-contain" src="/prms.png" alt="PRMS" />
-            <span className="font-bold text-lg text-slate-900 tracking-tight hidden sm:inline-block">PRMS</span>
+          <Link href={`/${user.role.toLowerCase()}`} className="flex items-center ml-1">
+            <img
+              className="h-7 sm:h-8 w-auto object-contain"
+              src="/simpul-sidebar.svg"
+              alt="SIMPUL"
+              width={362}
+              height={82}
+            />
           </Link>
         </div>
 

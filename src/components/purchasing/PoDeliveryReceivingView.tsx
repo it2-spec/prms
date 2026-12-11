@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { Badge, statusColor } from "@/components/ui";
 import { calculateProgressPercent } from "@/lib/progress";
+import { formatMoney } from "@/lib/format";
 import {
   Truck,
   PackageCheck,
@@ -26,16 +27,7 @@ function formatDateOnly(d: Date | string | null | undefined): string {
   );
 }
 
-function formatMoney(
-  n: number | { toString(): string } | null | undefined
-): string {
-  if (n == null) return "-";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(Number(n));
-}
+
 
 export type DeliveryItemData = {
   id: string;
@@ -112,6 +104,8 @@ interface Props {
   deliveries: DeliveryData[];
   receivings: ReceivingData[];
   poItems: PoItemSummary[];
+  currencyCode?: "IDR" | "JPY" | "USD";
+  currencySymbol?: string;
 }
 
 type ViewTab = "table" | "cards" | "by-item";
@@ -120,6 +114,7 @@ export default function PoDeliveryReceivingView({
   deliveries,
   receivings,
   poItems,
+  currencyCode = "IDR",
 }: Props) {
   const [activeTab, setActiveTab] = useState<ViewTab>("table");
   const [search, setSearch] = useState("");
@@ -605,7 +600,7 @@ export default function PoDeliveryReceivingView({
                                   {pkgQty} {pkgUnit} (1 {pkgUnit} = {pkgSize} {det.item.unit || "kg"})
                                 </td>
                                 <td className="px-3 py-2 text-right text-slate-600">
-                                  {formatMoney(det.unitPrice)}
+                                  {formatMoney(det.unitPrice, currencyCode)}
                                 </td>
                               </tr>
                             );

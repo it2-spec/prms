@@ -35,11 +35,6 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "any",
       },
-      {
-        src: "/prms.png",
-        sizes: "1254x1254",
-        type: "image/png",
-      },
     ],
   };
 }

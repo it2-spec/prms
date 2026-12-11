@@ -165,20 +165,20 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
         navigator.serviceWorker.ready.then((reg) => {
           reg.showNotification(notif.title, {
             body: notif.message,
-            icon: "/prms.png",
-            badge: "/prms.png",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
             data: { url: notif.link || "/" },
           });
         }).catch(() => {
           new Notification(notif.title, {
             body: notif.message,
-            icon: "/prms.png",
+            icon: "/icon-192.png",
           });
         });
       } else {
         new Notification(notif.title, {
           body: notif.message,
-          icon: "/prms.png",
+          icon: "/icon-192.png",
         });
       }
     } catch {

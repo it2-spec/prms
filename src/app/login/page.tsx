@@ -22,15 +22,16 @@ export default async function LoginPage({
       <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-2xl border border-slate-200 shadow-xl">
         <div className="flex flex-col items-center">
           <img
-            className="h-16 w-auto object-contain drop-shadow-xs"
-            src="/prms.png"
-            alt="PRMS"
+            className="h-12 sm:h-14 w-auto object-contain"
+            src="/simpul-sidebar.svg"
+            alt="SIMPUL"
+            width={362}
+            height={82}
           />
           <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900">
-            PRMS Portal
           </h2>
           <p className="mt-2 text-center text-sm text-slate-500">
-            Procurement Receiving Management System
+            Sistem Integrasi Purchasing & Logistik
           </p>
         </div>
         <LoginForm msg={params.msg} />

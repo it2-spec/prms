@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { PageTitle } from "@/components/ui";
 import { Plus, FileSpreadsheet, Search, Truck } from "lucide-react";
 import PurchaseOrderTableClient from "./PurchaseOrderTableClient";
+import UploadPoExcelModal from "@/components/purchasing/UploadPoExcelModal";
 
 export const dynamic = "force-dynamic";
 
@@ -266,6 +267,7 @@ export default async function PurchaseOrderList({
                 <Search className="w-3.5 h-3.5 text-indigo-600" />
                 Rekonsiliasi & Input Incoming
               </Link>
+              <UploadPoExcelModal />
               <Link
                 href="/purchasing/purchase-orders/import"
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-xs transition-colors"

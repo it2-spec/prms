@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { Card, Badge, statusColor, Button, PageTitle } from "@/components/ui";
-import { PO_STATUS_LABEL, formatDateOnly, formatMoney, writeAuditLog } from "@/lib/utils";
+import { PO_STATUS_LABEL, formatDateOnly, formatMoney, resolvePoCurrency, writeAuditLog } from "@/lib/utils";
 import { notifyPoApprovedL1, notifyPoApprovedL2, notifyPoSentToSupplier, notifyPoCancelledToSupplier } from "@/lib/notifications";
 import { Printer, ShieldCheck, History, User, FileText, GitCommit, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
 import PoDeliveryReceivingView from "@/components/purchasing/PoDeliveryReceivingView";
@@ -275,9 +275,13 @@ export default async function PurchaseOrderDetail({
     receivedQty: receivedByItem.get(d.itemId) || 0,
   }));
 
+  const curr = resolvePoCurrency(po);
   const totalQty = computedDetails.reduce((s, d) => s + d.qty, 0);
   const receivedQty = computedDetails.reduce((s, d) => s + d.receivedQty, 0);
-  const totalValue = computedDetails.reduce((s, d) => s + d.qty * Number(d.unitPrice), 0);
+  const totalValue = computedDetails.reduce((s, d) => {
+    const line = d.qty * Number(d.unitPrice);
+    return s + (curr.code === "JPY" ? Math.round(line) : line);
+  }, 0);
   const canSend = ["DRAFT", "REVISED"].includes(po.status);
   const isApprover = (user.approvalLevel || 0) > 0;
   // Manager Purchasing dan Presdir TIDAK BISA hapus PO (hanya staff / non-approver di status DRAFT/CANCELLED)
@@ -596,9 +600,17 @@ export default async function PurchaseOrderDetail({
             {po.purposeProject && (
               <div className="flex justify-between"><dt className="text-slate-500">Project / Purpose</dt><dd className="font-medium text-slate-800 text-right max-w-[180px]">{po.purposeProject}</dd></div>
             )}
-            {po.notes && (
-              <div className="flex justify-between"><dt className="text-slate-500">Quotation / Remarks</dt><dd className="font-medium text-slate-800 text-right max-w-[200px]">{po.notes}</dd></div>
-            )}
+            {(() => {
+              const cleanedNotes = (po.notes || "")
+                .replace(/([0-9]+[.)\s]*)?price\s*:?\s*as\s+per\s+(?:your\s+)?quotations?\s*(?:no\.?)?\s*[:\-\s]*/gi, " ")
+                .replace(/^[:\s\-.,]+|[:\s\-.,]+$/g, "")
+                .replace(/\s+/g, " ")
+                .trim();
+              if (!cleanedNotes) return null;
+              return (
+                <div className="flex justify-between"><dt className="text-slate-500">Quotation / Remarks</dt><dd className="font-medium text-slate-800 text-right max-w-[200px]">{cleanedNotes}</dd></div>
+              );
+            })()}
             <div className="flex justify-between">
               <dt className="text-slate-500">Expected Delivery</dt>
               <dd className="font-medium text-slate-800">
@@ -611,7 +623,7 @@ export default async function PurchaseOrderDetail({
             </div>
             <div className="flex justify-between"><dt className="text-slate-500">{isApprover ? "Total Items" : "Total Item"}</dt><dd className="font-medium text-slate-800">{totalQty}</dd></div>
             <div className="flex justify-between"><dt className="text-slate-500">{isApprover ? "Received" : "Diterima"}</dt><dd className="font-semibold text-emerald-600">{receivedQty} / {totalQty}</dd></div>
-            <div className="flex justify-between pt-2 border-t border-slate-100"><dt className="text-slate-500 font-semibold">{isApprover ? "Total Amount" : "Total Nilai"}</dt><dd className="font-bold text-slate-900">{formatMoney(totalValue)}</dd></div>
+            <div className="flex justify-between pt-2 border-t border-slate-100"><dt className="text-slate-500 font-semibold">{isApprover ? "Total Amount" : "Total Nilai"}</dt><dd className="font-bold text-slate-900">{formatMoney(totalValue, curr.code)}</dd></div>
             {/* Approval Status Berjenjang */}
             {(po.approvedById || po.approvedL2ById) && (
               <div className="mt-2 pt-2 border-t border-slate-100 space-y-2">
@@ -730,13 +742,41 @@ export default async function PurchaseOrderDetail({
                 const poPkgQty = d.packageQty ?? (pkgSize > 0 ? Math.ceil(d.qty / pkgSize) : d.qty);
                 const recvPkgQty = d.receivedPackageQty > 0 ? d.receivedPackageQty : (pkgSize > 0 ? Math.floor(d.receivedQty / pkgSize) : d.receivedQty);
 
+                let partNo = "-";
+                let manufacturer = "-";
+                if (d.notes) {
+                  const pMatch = d.notes.match(/Part\s*No\.?\s*:\s*([^|;,\n]+)/i);
+                  if (pMatch) partNo = pMatch[1].trim();
+                  const mMatch = d.notes.match(/(?:Manufacturer|Maker|Mfr)\s*:\s*([^|;,\n]+)/i);
+                  if (mMatch) manufacturer = mMatch[1].trim();
+                }
+                if ((partNo === "-" || !partNo) && d.item.code && !d.item.code.startsWith("ITM-AUTO")) {
+                  partNo = d.item.code;
+                }
+                if ((manufacturer === "-" || !manufacturer) && d.item.description) {
+                  manufacturer = d.item.description.replace(/^Manufacturer\s*:\s*/i, "").trim();
+                }
+                const hasPartOrMfr = (partNo !== "-" && Boolean(partNo)) || (manufacturer !== "-" && Boolean(manufacturer));
+
                 return (
                   <tr key={d.id}>
                     <td className="px-5 py-3">
                       <div className="font-medium text-slate-800">{d.item.name}</div>
-                      <div className="text-xs text-slate-400 font-mono">
-                        {d.item.code} · Spek: 1 {pkgUnit} = {pkgSize} {d.item.unit || "kg"}
-                      </div>
+                      {hasPartOrMfr ? (
+                        <div className="text-xs text-slate-500 font-mono flex flex-wrap gap-x-2 mt-0.5">
+                          {partNo !== "-" && <span>Part No: <strong className="text-slate-700">{partNo}</strong></span>}
+                          {manufacturer !== "-" && <span>Maker: <strong className="text-slate-700">{manufacturer}</strong></span>}
+                        </div>
+                      ) : d.notes ? (
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {d.notes}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-slate-400 font-mono">
+                          {!d.item.code.startsWith("ITM-AUTO") && <span>{d.item.code} · </span>}
+                          {pkgSize > 1 ? `Spek: 1 ${pkgUnit} = ${pkgSize} ${d.item.unit || "kg"}` : (d.item.unit || "kg")}
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-3 font-medium">
                       {d.qty} {d.item.unit || "kg"}
@@ -750,7 +790,7 @@ export default async function PurchaseOrderDetail({
                     <td className="px-5 py-3 font-semibold text-amber-600">
                       {Math.max(0, d.qty - d.receivedQty)} {d.item.unit || "kg"}
                     </td>
-                    <td className="px-5 py-3 text-right">{formatMoney(d.unitPrice)}</td>
+                    <td className="px-5 py-3 text-right font-medium">{formatMoney(d.unitPrice, curr.code)}</td>
                   </tr>
                 );
               })}
@@ -940,6 +980,8 @@ export default async function PurchaseOrderDetail({
           deliveries={serializedDeliveries}
           receivings={serializedReceivings}
           poItems={poItemsSummary}
+          currencyCode={curr.code}
+          currencySymbol={curr.symbol}
         />
       )}
     </div>

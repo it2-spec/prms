@@ -1,10 +1,11 @@
 // PRMS Service Worker - PWA & Web Push Notifications
-const CACHE_NAME = "prms-cache-v2";
+const CACHE_NAME = "prms-cache-v3";
 
 const STATIC_ASSETS = [
   "/",
   "/login",
-  "/prms.png",
+  "/simpul-sidebar.svg",
+  "/simpul-icon.svg",
   "/icon-192.png",
   "/icon-512.png",
   "/apple-touch-icon.png",

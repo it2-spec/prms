@@ -23,7 +23,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const body = await req.json();
-    const { code, name, address, phone, email, contactPerson } = body;
+    const { code, name, address, phone, email, contactPerson, currency } = body;
+    const validCurrency = ["IDR", "JPY", "USD"].includes(String(currency || "").toUpperCase())
+      ? String(currency).toUpperCase()
+      : "IDR";
 
     if (!code || !name) {
       return NextResponse.json({ error: "Kode & Nama Supplier wajib diisi" }, { status: 400 });
@@ -42,6 +45,7 @@ export async function POST(req: NextRequest) {
         phone: phone?.trim() || null,
         email: email?.trim() || null,
         contactPerson: contactPerson?.trim() || null,
+        currency: validCurrency,
         isActive: true,
       },
     });
@@ -61,7 +65,10 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const body = await req.json();
-    const { id, code, name, address, phone, email, contactPerson, isActive } = body;
+    const { id, code, name, address, phone, email, contactPerson, currency, isActive } = body;
+    const validCurrency = ["IDR", "JPY", "USD"].includes(String(currency || "").toUpperCase())
+      ? String(currency).toUpperCase()
+      : "IDR";
 
     if (!id || !code || !name) {
       return NextResponse.json({ error: "Data supplier tidak lengkap" }, { status: 400 });
@@ -76,6 +83,7 @@ export async function PUT(req: NextRequest) {
         phone: phone?.trim() || null,
         email: email?.trim() || null,
         contactPerson: contactPerson?.trim() || null,
+        currency: validCurrency,
         isActive: Boolean(isActive),
       },
     });

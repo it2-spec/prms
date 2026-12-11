@@ -97,6 +97,7 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
         packageUnit?: string | null;
         packageQty?: number | null;
         unitPrice: number;
+        notes?: string | null;
         purchaseRequestDetailId?: string | null;
       }[] = [];
 
@@ -132,16 +133,22 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
         const pkgSize = item.packageSize ? Number(item.packageSize) : null;
         const packageQty = pkgSize && pkgSize > 0 ? Math.ceil(qty / pkgSize) : null;
 
+        const notesDetail = [
+          (d as any).partNo ? `Part No: ${(d as any).partNo}` : null,
+          (d as any).manufacturer ? `Manufacturer: ${(d as any).manufacturer}` : null,
+        ].filter(Boolean).join(" | ");
+
         poDetailsData.push({
           itemId: item.id,
           qty,
-          unit: item.unit || "kg",
+          unit: (d as any).unit || item.unit || "kg",
           packageUnit: item.packageUnit || null,
           packageQty,
           unitPrice,
-        purchaseRequestDetailId: d.prDetailId || null,
-      });
-    }
+          notes: notesDetail || null,
+          purchaseRequestDetailId: d.prDetailId || null,
+        });
+      }
 
       if (poDetailsData.length === 0) {
         throw new Error("Tidak ada item yang valid untuk disimpan");
@@ -166,6 +173,14 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
           },
         },
       });
+
+      for (const d of poDetailsData) {
+        await tx.supplierItemQuality.upsert({
+          where: { supplierId_itemId: { supplierId, itemId: d.itemId } },
+          update: { unitPrice: d.unitPrice },
+          create: { supplierId, itemId: d.itemId, unitPrice: d.unitPrice },
+        });
+      }
 
       // Jika PO dibuat dari Purchase Request, update status PR dan item-itemnya
       if (purchaseRequestId) {
@@ -336,7 +351,7 @@ export default async function NewPurchaseOrderPage(props: {
     }
   }
 
-  const [items, suppliers, warehouses, suggestedPoNumber, depts] = await Promise.all([
+  const [items, suppliers, warehouses, suggestedPoNumber, depts, supplierItemQualityRows, poSupplierItems] = await Promise.all([
     prisma.item.findMany({
       where: { isActive: true },
       orderBy: { code: "asc" },
@@ -389,7 +404,32 @@ export default async function NewPurchaseOrderPage(props: {
         return [];
       }
     })(),
+    prisma.supplierItemQuality.findMany({
+      select: { supplierId: true, itemId: true },
+    }),
+    prisma.$queryRaw<{ supplierId: string; itemId: string }[]>`
+      SELECT DISTINCT po."supplierId", pod."itemId"
+      FROM "PurchaseOrderDetail" pod
+      INNER JOIN "PurchaseOrder" po ON po.id = pod."purchaseOrderId"
+      WHERE po.status <> 'CANCELLED'
+    `,
   ]);
+
+  const activeItemIds = new Set(items.map((i) => i.id));
+  const supplierItemSets = new Map<string, Set<string>>();
+  for (const row of [...supplierItemQualityRows, ...poSupplierItems]) {
+    if (!activeItemIds.has(row.itemId)) continue;
+    let set = supplierItemSets.get(row.supplierId);
+    if (!set) {
+      set = new Set();
+      supplierItemSets.set(row.supplierId, set);
+    }
+    set.add(row.itemId);
+  }
+  const supplierItemMap: Record<string, string[]> = {};
+  for (const [sid, idSet] of supplierItemSets.entries()) {
+    supplierItemMap[sid] = Array.from(idSet);
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-10">
@@ -401,6 +441,7 @@ export default async function NewPurchaseOrderPage(props: {
       <PoForm
         suggestedPoNumber={suggestedPoNumber}
         departments={depts}
+        supplierItemMap={supplierItemMap}
         initialPurchaseRequestId={linkedPR?.id}
         initialPrNumber={linkedPR?.prNumber}
         initialDepartment={linkedPR?.department}

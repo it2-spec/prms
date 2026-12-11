@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
+    const supplierIdFilter = (formData.get("supplierId") as string | null)?.trim() || "";
     if (!file) {
       return NextResponse.json({ error: "File incoming tidak ditemukan" }, { status: 400 });
     }
@@ -43,18 +44,26 @@ export async function POST(req: NextRequest) {
 
     // ── Deteksi header row dan kolom secara dinamis ─────────────────────────
     let headerRow = 1;
-    let colPONo = 6, colCode = 8, colPartName = 9, colUnit = 10;
-    let colQty = 11, colDN = 5, colReceiveDate = 2, colPackaging = 4, colUnitPrice = 12;
+    let colPONo: number | null = 6;
+    let colCode: number | null = null;
+    let colPartName: number | null = 9;
+    let colUnit: number | null = 10;
+    let colQty: number | null = 11;
+    let colDN: number | null = 5;
+    let colReceiveDate: number | null = 2;
+    let colPackaging: number | null = 4;
+    let colUnitPrice: number | null = 12;
 
     ws.eachRow((row, rn) => {
       if (rn > 5) return;
       for (let c = 1; c <= 20; c++) {
         const v = String(row.getCell(c).value ?? "").trim().toUpperCase();
         if (v === "PO NO." || v === "PO NO" || v === "PO NUMBER" || v === "NOMOR PO") { headerRow = rn; colPONo = c; }
-        else if ((v === "CODE" || v === "KODE") && rn === headerRow) colCode = c;
-        else if ((v === "PART NAME" || v === "PART" || v === "DESCRIPTIONS" || v === "DESCRIPTION") && rn === headerRow) colPartName = c;
+        else if ((v === "CODE" || v === "KODE" || v === "ITEM CODE" || v === "KODE BARANG") && rn === headerRow) colCode = c;
+        else if ((v === "PART NAME" || v === "PART" || v === "DESCRIPTIONS" || v === "DESCRIPTION" || v === "NAMA BARANG") && rn === headerRow) colPartName = c;
         else if ((v === "UNIT" || v === "SATUAN") && rn === headerRow) colUnit = c;
-        else if ((v === "QTY" || v === "QUANTITY") && rn === headerRow) colQty = c;
+        else if ((v.includes("RECEIVED QTY") || v.includes("QTY DITERIMA") || v === "RECEIVED QTY") && rn === headerRow) colQty = c;
+        else if ((v === "QTY" || v === "QUANTITY") && rn === headerRow && !colQty) colQty = c;
         else if ((v === "NO. DN" || v === "NO DN" || v.includes("SURAT JALAN") || v === "NO SJ") && rn === headerRow) colDN = c;
         else if ((v === "RECEIVING DATE" || v === "RECEIVE DATE" || v === "RECEIVED DATE" || v === "TGL RECEIVE") && rn === headerRow) colReceiveDate = c;
         else if ((v === "PACKAGING" || v === "KEMASAN") && rn === headerRow) colPackaging = c;
@@ -88,16 +97,46 @@ export async function POST(req: NextRequest) {
 
     ws.eachRow((row, rn) => {
       if (rn <= headerRow) return;
-      const poNo = String(row.getCell(colPONo).value ?? "").trim();
+      const poNo = colPONo ? String(row.getCell(colPONo).value ?? "").trim() : "";
       if (!poNo) return;
 
-      const code = String(row.getCell(colCode).value ?? "").trim().toUpperCase();
-      const partName = String(row.getCell(colPartName).value ?? "").trim();
-      const unit = String(row.getCell(colUnit).value ?? "").trim();
-      const qty = Number(row.getCell(colQty).value) || 0;
-      const dn = String(row.getCell(colDN).value ?? "").trim();
-      const unitPrice = Number(row.getCell(colUnitPrice).value) || 0;
-      const receiveDate = String(row.getCell(colReceiveDate).value ?? "").trim();
+      const rawCode = colCode ? String(row.getCell(colCode).value ?? "").trim().toUpperCase() : "";
+      // Filter out surat jalan / delivery note numbers that were accidentally in code column
+      const code = (rawCode.includes("/DLV/") || rawCode.includes("DLV") || rawCode.includes("/DN/")) ? "" : rawCode;
+      const partName = colPartName ? String(row.getCell(colPartName).value ?? "").trim() : "";
+
+      // ── Smart Unit & Qty Extraction (Handles shifted columns) ─────────
+      let rawUnitVal = colUnit ? row.getCell(colUnit).value : null;
+      let rawQtyVal = colQty ? row.getCell(colQty).value : null;
+
+      let unit = rawUnitVal != null ? String(rawUnitVal).trim() : "";
+      let qty = typeof rawQtyVal === "number" ? rawQtyVal : Number(String(rawQtyVal ?? "").replace(/,/g, "")) || 0;
+
+      // Deteksi jika kolom tergeser (misal: colUnit berisi angka QTY 30, dan colQty berisi mata uang "IDR" atau kosong/0)
+      const isUnitNumeric = typeof rawUnitVal === "number" || (!isNaN(Number(unit)) && unit !== "" && !/^[a-zA-Z\s]+$/.test(unit));
+      const isQtyCurrencyOrNonNumeric = typeof rawQtyVal !== "number" && (
+        isNaN(Number(rawQtyVal)) ||
+        rawQtyVal === null ||
+        rawQtyVal === undefined ||
+        ["IDR", "USD", "JPY", "EUR", "SGD", "RP"].includes(String(rawQtyVal).toUpperCase().trim())
+      );
+
+      if (isUnitNumeric && (isQtyCurrencyOrNonNumeric || qty === 0)) {
+        const detectedQty = Number(rawUnitVal);
+        if (!isNaN(detectedQty) && detectedQty > 0) {
+          qty = detectedQty;
+          unit = ""; // Kosongkan unit agar angka 30 tidak menjadi satuan barang
+        }
+      }
+
+      // Bersihkan jika unit masih berupa angka murni (tidak ada satuan yang valid berupa angka murni seperti "30")
+      if (!isNaN(Number(unit)) && unit !== "") {
+        unit = "";
+      }
+
+      const dn = colDN ? String(row.getCell(colDN).value ?? "").trim() : "";
+      const unitPrice = colUnitPrice ? Number(row.getCell(colUnitPrice).value) || 0 : 0;
+      const receiveDate = colReceiveDate ? String(row.getCell(colReceiveDate).value ?? "").trim() : "";
 
       const poNorm = normalizePONumber(poNo);
 
@@ -134,19 +173,33 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    // ── Load Item Aliases ──────────────────────────────────────────────────
+    // ── Load Item Aliases dari Database ────────────────────────────────────
     let itemAliases: Record<string, string> = {};
+    const normalizedAliases = new Map<string, string>();
     try {
-      const aliasPath = path.join(process.cwd(), "src", "data", "item-aliases.json");
-      if (fs.existsSync(aliasPath)) {
-        itemAliases = JSON.parse(fs.readFileSync(aliasPath, "utf-8") || "{}");
+      const dbAliases = await prisma.itemAlias.findMany({
+        include: { item: { select: { name: true } } },
+      });
+      for (const a of dbAliases) {
+        itemAliases[a.alias.toUpperCase()] = a.item.name;
+        normalizedAliases.set(a.aliasNorm, a.item.name);
       }
     } catch (e) {
-      console.warn("Could not load item aliases:", e);
+      console.warn("Could not load item aliases from DB, falling back to JSON:", e);
+      try {
+        const aliasPath = path.join(process.cwd(), "src", "data", "item-aliases.json");
+        if (fs.existsSync(aliasPath)) {
+          itemAliases = JSON.parse(fs.readFileSync(aliasPath, "utf-8") || "{}");
+          for (const [k, v] of Object.entries(itemAliases)) {
+            normalizedAliases.set(normalizeName(k), v);
+          }
+        }
+      } catch {}
     }
 
-    // ── Fetch all POs from DB ──────────────────────────────────────────────
+    // ── Fetch POs from DB (opsional difilter per supplier) ──────────────────
     const dbPOs = await prisma.purchaseOrder.findMany({
+      where: supplierIdFilter ? { supplierId: supplierIdFilter } : undefined,
       include: {
         supplier: { select: { id: true, name: true } },
         warehouse: { select: { id: true, name: true } },
@@ -170,7 +223,20 @@ export async function POST(req: NextRequest) {
             receivedQty: true,
             deliveredQty: true,
             receivedPackageQty: true,
-            item: { select: { name: true, code: true, unit: true, packageUnit: true, packageSize: true } },
+            item: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                paintingCode: true,
+                unit: true,
+                packageUnit: true,
+                packageSize: true,
+                aliases: {
+                  select: { alias: true, aliasNorm: true },
+                },
+              },
+            },
           },
           orderBy: { id: "asc" },
         },
@@ -201,30 +267,82 @@ export async function POST(req: NextRequest) {
       // Match items: Alias → Code Exact → Name Exact → Fuzzy Name
       const itemReconcile = dbPO.details.map((d) => {
         const dbItemCode = (d.item.code || "").toUpperCase();
+        const dbPaintingCode = (d.item.paintingCode || "").toUpperCase();
         const dbItemName = d.item.name;
         let matched: IncomingItem | null = null;
         let matchType: "EXACT" | "FUZZY" | "ALIAS" | "NONE" = "NONE";
         let matchScore = 0;
 
-        // 0. Prioritas 0: Cek Saved Alias
+        // 0. Prioritas 0: Cek Saved Alias (Database & Memory)
         for (const inc of availableIncoming) {
           const key = inc.code || normalizeName(inc.description);
           if (claimedKeys.has(key)) continue;
-          const savedTarget = itemAliases[key.toUpperCase()] || itemAliases[inc.description.toUpperCase()];
-          if (savedTarget && (savedTarget.toUpperCase() === dbItemName.toUpperCase() || savedTarget.toUpperCase() === dbItemCode)) {
-            matched = inc;
-            matchType = "ALIAS";
-            matchScore = 100;
-            break;
+
+          let savedTarget: string | null = null;
+          if (inc.code && itemAliases[inc.code.toUpperCase()]) {
+            savedTarget = itemAliases[inc.code.toUpperCase()];
+          } else if (itemAliases[inc.description.toUpperCase()]) {
+            savedTarget = itemAliases[inc.description.toUpperCase()];
+          } else {
+            const normDesc = normalizeName(inc.description);
+            if (normalizedAliases.has(normDesc)) {
+              savedTarget = normalizedAliases.get(normDesc)!;
+            }
+          }
+
+          if (savedTarget) {
+            const targetUpper = savedTarget.trim().toUpperCase();
+            const targetNorm = normalizeName(savedTarget);
+            const isMatch =
+              targetUpper === dbItemCode ||
+              targetUpper === dbItemName.toUpperCase() ||
+              targetNorm === normalizeName(dbItemName) ||
+              (d.item.code && targetUpper === d.item.code.toUpperCase());
+
+            if (isMatch) {
+              matched = inc;
+              matchType = "ALIAS";
+              matchScore = 100;
+              break;
+            }
+          }
+
+          // Cek juga alias langsung di d.item.aliases (termasuk fuzzy kemiripan nama terhadap alias)
+          if (!matched && d.item.aliases && d.item.aliases.length > 0) {
+            const normDesc = normalizeName(inc.description);
+            const normCode = inc.code ? normalizeName(inc.code) : "";
+            const hasDirectAlias = d.item.aliases.some(
+              (a) => a.aliasNorm === normDesc || (normCode && a.aliasNorm === normCode)
+            );
+            if (hasDirectAlias) {
+              matched = inc;
+              matchType = "ALIAS";
+              matchScore = 100;
+              break;
+            }
+
+            // Kemiripan mirip (Fuzzy) terhadap alias yang sudah pernah disimpan
+            const fuzzyAlias = findBestMatch(
+              inc.description,
+              d.item.aliases,
+              (a) => a.alias,
+              0.85
+            );
+            if (fuzzyAlias && fuzzyAlias.score >= 0.85) {
+              matched = inc;
+              matchType = "ALIAS";
+              matchScore = Math.round(fuzzyAlias.score * 100);
+              break;
+            }
           }
         }
 
-        // 1. Prioritas 1: cocokkan berdasarkan KODE ITEM (paling andal)
-        if (!matched && dbItemCode) {
+        // 1. Prioritas 1: cocokkan berdasarkan KODE ITEM atau PAINTING CODE (paling andal)
+        if (!matched && (dbItemCode || dbPaintingCode)) {
           for (const inc of availableIncoming) {
             const key = inc.code || normalizeName(inc.description);
             if (claimedKeys.has(key)) continue;
-            if (inc.code && inc.code === dbItemCode) {
+            if (inc.code && (inc.code === dbItemCode || (dbPaintingCode && inc.code === dbPaintingCode))) {
               matched = inc;
               matchType = "EXACT";
               matchScore = 100;
@@ -330,6 +448,12 @@ export async function POST(req: NextRequest) {
               rank += 30;
               reason = reason ? `${reason}, Kode mirip (${inc.code} ≈ ${poi.code})` : `Kode mirip (${inc.code} ≈ ${poi.code})`;
             }
+            const sim = findBestMatch(poi.description, [inc], (c) => c.description, 0.4);
+            if (sim && sim.score > 0.4) {
+              rank += Math.round(sim.score * 70);
+              const pct = Math.round(sim.score * 100);
+              reason = reason ? `${reason}, Nama mirip (${pct}%)` : `Nama mirip (${pct}%)`;
+            }
             return {
               poItemDescription: poi.description,
               poItemCode: poi.code,
@@ -408,14 +532,20 @@ export async function POST(req: NextRequest) {
       });
 
       // Daftar semua baris fisik yang tercatat di Incoming untuk PO ini
-      const allIncomingItems = availableIncoming.map((inc) => ({
-        code: inc.code,
-        description: inc.description,
-        receivedQty: inc.receivedQty,
-        unit: inc.unit,
-        suratJalans: inc.suratJalans,
-        isMatched: claimedKeys.has(inc.code || normalizeName(inc.description)),
-      }));
+      const allIncomingItems = availableIncoming.map((inc) => {
+        const matchedPOItem = itemReconcile.find(
+          (i) => i.incomingDescription === inc.description || (inc.code && i.code === inc.code)
+        );
+        const resolvedUnit = inc.unit || matchedPOItem?.orderedUnit || "";
+        return {
+          code: inc.code,
+          description: inc.description,
+          receivedQty: inc.receivedQty,
+          unit: resolvedUnit,
+          suratJalans: inc.suratJalans,
+          isMatched: claimedKeys.has(inc.code || normalizeName(inc.description)),
+        };
+      });
 
       reconciled.push({
         poNumber: dbPO.poNumber,
@@ -446,6 +576,53 @@ export async function POST(req: NextRequest) {
     const alreadyInputtedPOs = reconciled.filter((r) => r.isAlreadyInputted).length;
     const discrepancyPendingCount = reconciled.filter((r) => !r.isAlreadyInputted && (r.discrepancyCount ?? 0) > 0).length;
 
+    // Ringkasan nama barang incoming yang belum terpetakan di lintas PO
+    const unmatchedSummaryMap = new Map<
+      string,
+      {
+        key: string;
+        code: string;
+        description: string;
+        poNumbers: string[];
+        totalReceivedQty: number;
+        suggestedPoItems: Array<{ itemId: string; code: string; name: string }>;
+      }
+    >();
+    for (const po of reconciled) {
+      const pendingPoItems = po.items
+        .filter((it) => it.status !== "COMPLETE")
+        .map((it) => ({
+          itemId: it.itemId,
+          code: it.code || "",
+          name: it.description,
+        }));
+      for (const u of po.unmatchedIncomingItems || []) {
+        const key = normalizeName(u.description || u.code || "");
+        if (!key) continue;
+        const entry = unmatchedSummaryMap.get(key) || {
+          key,
+          code: u.code || "",
+          description: u.description,
+          poNumbers: [],
+          totalReceivedQty: 0,
+          suggestedPoItems: [],
+        };
+        if (!entry.poNumbers.includes(po.poNumber)) {
+          entry.poNumbers.push(po.poNumber);
+        }
+        entry.totalReceivedQty += Number(u.receivedQty || 0);
+        for (const cand of pendingPoItems) {
+          if (!entry.suggestedPoItems.some((s) => s.itemId === cand.itemId)) {
+            entry.suggestedPoItems.push(cand);
+          }
+        }
+        unmatchedSummaryMap.set(key, entry);
+      }
+    }
+    const unmatchedIncomingSummary = Array.from(unmatchedSummaryMap.values()).sort(
+      (a, b) => b.poNumbers.length - a.poNumbers.length,
+    );
+
     const summary = {
       totalInDB: dbPOs.length,
       totalInIncoming: incomingPOMap.size,
@@ -468,6 +645,7 @@ export async function POST(req: NextRequest) {
       summary,
       reconciled,
       notInDB,
+      unmatchedIncomingSummary,
     });
   } catch (err: any) {
     console.error("reconcile-po error:", err);

@@ -288,7 +288,9 @@ export default function SearchableSelect({
           <ul ref={listRef} className="max-h-56 overflow-y-auto py-1">
             {filtered.length === 0 && !showCreatable ? (
               <li className="px-4 py-3 text-xs text-slate-400 text-center">
-                Tidak ada hasil yang cocok dengan &ldquo;{search}&rdquo;
+                {search.trim()
+                  ? <>Tidak ada hasil yang cocok dengan &ldquo;{search}&rdquo;</>
+                  : "Tidak ada item tersedia"}
               </li>
             ) : (
               filtered.map((opt, idx) => {

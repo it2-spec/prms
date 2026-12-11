@@ -30,6 +30,112 @@ function formatTerbilang(nilai: number): string {
   return `${hasil} Rupiah`;
 }
 
+function numberToEnglishWords(num: number): string {
+  const ones = [
+    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+    "Seventeen", "Eighteen", "Nineteen"
+  ];
+  const tens = [
+    "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+  ];
+
+  function convertChunk(n: number): string {
+    let str = "";
+    if (n >= 100) {
+      str += ones[Math.floor(n / 100)] + " Hundred ";
+      n %= 100;
+    }
+    if (n >= 20) {
+      str += tens[Math.floor(n / 10)] + (n % 10 > 0 ? "-" + ones[n % 10] : "");
+    } else if (n > 0) {
+      str += ones[n];
+    }
+    return str.trim();
+  }
+
+  const n = Math.floor(Math.abs(num));
+  if (n === 0) return "Zero";
+
+  const billions = Math.floor(n / 1000000000);
+  const millions = Math.floor((n % 1000000000) / 1000000);
+  const thousands = Math.floor((n % 1000000) / 1000);
+  const remainder = n % 1000;
+
+  let result = "";
+  if (billions > 0) result += convertChunk(billions) + " Billion ";
+  if (millions > 0) result += convertChunk(millions) + " Million ";
+  if (thousands > 0) result += convertChunk(thousands) + " Thousand ";
+  if (remainder > 0) result += convertChunk(remainder);
+
+  return result.trim();
+}
+
+function formatTerbilangEnglish(amount: number, currency: "USD" | "JPY"): string {
+  const cleanAmount = currency === "JPY" ? Math.round(amount) : Math.round(amount * 100) / 100;
+  const integerPart = Math.floor(cleanAmount);
+  const decimalPart = Math.round((cleanAmount - integerPart) * 100);
+
+  const intWords = numberToEnglishWords(integerPart);
+
+  if (currency === "USD") {
+    if (decimalPart > 0) {
+      const centWords = numberToEnglishWords(decimalPart);
+      return `Say: US Dollars ${intWords} and ${centWords} Cents Only`;
+    }
+    return `Say: US Dollars ${intWords} Only`;
+  }
+
+  if (currency === "JPY") {
+    if (decimalPart > 0) {
+      const centWords = numberToEnglishWords(decimalPart);
+      return `Say: Japanese Yen ${intWords} Point ${centWords} Only`;
+    }
+    return `Say: Japanese Yen ${intWords} Only`;
+  }
+
+  return `Say: ${intWords}`;
+}
+
+type CurrencyInfo = {
+  code: "IDR" | "JPY" | "USD";
+  symbol: string;
+  isForeign: boolean;
+};
+
+function resolvePoCurrency(po: {
+  notes?: string | null;
+  purposeProject?: string | null;
+  supplier?: { name?: string | null; address?: string | null } | null;
+  details?: Array<{ unitPrice: any }>;
+}): CurrencyInfo {
+  const suppName = (po.supplier?.name || "").toUpperCase();
+  const suppAddr = (po.supplier?.address || "").toUpperCase();
+
+  // Transaksi dengan SAKAE RIKEN KOGYO CO., LTD pasti JPY (Yen Jepang)
+  if (suppName.includes("SAKAE RIKEN")) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  // Toyota Tsusho Corporation (Japan)
+  if (
+    (suppName.includes("TOYOTA TSUSHO") && !suppName.includes("INDONESIA")) ||
+    (suppAddr.includes("JAPAN") && !suppName.includes("INDONESIA"))
+  ) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  const notesUpper = `${po.notes || ""} ${po.purposeProject || ""}`.toUpperCase();
+  if (notesUpper.includes("USD") || notesUpper.includes("US DOLLAR") || notesUpper.includes("$")) {
+    return { code: "USD", symbol: "$", isForeign: true };
+  }
+  if (notesUpper.includes("JPY") || notesUpper.includes("YEN") || notesUpper.includes("¥")) {
+    return { code: "JPY", symbol: "¥", isForeign: true };
+  }
+
+  return { code: "IDR", symbol: "Rp", isForeign: false };
+}
+
 function formatDateEnglish(date: Date | string | null | undefined): string {
   if (!date) return "-";
   return new Intl.DateTimeFormat("en-US", {
@@ -59,23 +165,80 @@ function formatDeliveryScheduleEnglish(
   }).format(d);
 }
 
-function formatQuotationRemark(notes: string): string {
-  const trimmed = notes.trim();
-  if (/^Price As per Your Quotations?/i.test(trimmed)) {
-    return trimmed;
+function formatQuotationRemark(notes?: string | null): string {
+  const cleaned = (notes || "")
+    .replace(/([0-9]+[.)\s]*)?price\s*:?\s*as\s+per\s+(?:your\s+)?quotations?\s*(?:no\.?)?\s*[:\-\s]*/gi, " ")
+    .replace(/^(?:no\.?\s*[:\s]*|[:\s\-]+)/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned || /^[:\-.,\s]+$/.test(cleaned)) {
+    return "Price As per Your Quotations";
   }
-  if (/^No\s*:/i.test(trimmed)) {
-    return `Price As per Your Quotations ${trimmed}`;
-  }
-  if (trimmed.startsWith(":")) {
-    return `Price As per Your Quotations ${trimmed}`;
-  }
-  return `Price As per Your Quotations : ${trimmed}`;
+  return `Price As per Your Quotations : ${cleaned}`;
 }
 
-function formatCurrencyNumber(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    minimumFractionDigits: 0,
+function extractPartAndMfr(d: {
+  notes?: string | null;
+  unit?: string | null;
+  item: { code?: string | null; name?: string | null; description?: string | null };
+}): { partNo: string; manufacturer: string; cleanUnit: string } {
+  let partNo = "-";
+  let manufacturer = "-";
+  let cleanUnit = d.unit || "pcs";
+
+  if (cleanUnit && ["Aoyama", "Kantokasei", "Japan", "Co.", "Ltd", "Corp"].some((kw) => cleanUnit.includes(kw))) {
+    if (manufacturer === "-") manufacturer = cleanUnit;
+    cleanUnit = "pcs";
+  }
+
+  if (d.notes) {
+    const pMatch = d.notes.match(/Part\s*No\.?\s*:\s*([^|;,\n]+)/i);
+    if (pMatch) partNo = pMatch[1].trim();
+
+    const mMatch = d.notes.match(/(?:Manufacturer|Maker|Mfr)\s*:\s*([^|;,\n]+)/i);
+    if (mMatch) manufacturer = mMatch[1].trim();
+  }
+
+  if ((partNo === "-" || !partNo) && d.item.code && !d.item.code.startsWith("ITM-AUTO")) {
+    partNo = d.item.code;
+  }
+
+  if ((manufacturer === "-" || !manufacturer) && d.item.description) {
+    manufacturer = d.item.description.replace(/^Manufacturer\s*:\s*/i, "").trim();
+  }
+
+  if (manufacturer === "-") {
+    manufacturer = "Aoyama Japan";
+  }
+
+  return { partNo, manufacturer, cleanUnit };
+}
+
+function formatCurrencyNumber(amount: number, currCode: "IDR" | "JPY" | "USD" = "IDR"): string {
+  if (currCode === "IDR") {
+    return new Intl.NumberFormat("id-ID", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  }
+  if (currCode === "JPY") {
+    // Yen: jika bilangan bulat atau rounded integer, TIDAK pakai desimal (.00). Contoh: ¥3,966,000 bukan ¥3,966,000.00
+    const cleanAmount = Math.round(amount * 10000) / 10000;
+    const isWhole = Math.abs(cleanAmount - Math.round(cleanAmount)) < 0.0001;
+    if (isWhole) {
+      return new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(Math.round(cleanAmount));
+    }
+    return new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(cleanAmount);
+  }
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
 }
@@ -115,11 +278,30 @@ export default async function PrintPurchaseOrderPage({
     color: { dark: "#000000", light: "#ffffff" },
   });
 
-  const subtotal = po.details.reduce((sum, d) => sum + d.qty * Number(d.unitPrice), 0);
-  const vatRate = 0.11; // VAT 11% sesuai template SRI
-  const vatAmount = Math.round(subtotal * vatRate);
-  const grandTotal = subtotal + vatAmount;
-  const terbilangText = formatTerbilang(grandTotal);
+  const curr = resolvePoCurrency(po);
+  const subtotal = po.details.reduce((sum, d) => {
+    const line = d.qty * Number(d.unitPrice);
+    return sum + (curr.code === "JPY" ? Math.round(line) : line);
+  }, 0);
+  const vatRate = curr.isForeign ? 0 : 0.11; // Impor luar negeri bebas PPN 11% domestik di PO
+  const vatAmount = curr.isForeign ? 0 : Math.round(subtotal * vatRate);
+  const grandTotal = curr.code === "JPY" ? Math.round(subtotal + vatAmount) : subtotal + vatAmount;
+  const terbilangText = curr.code === "IDR"
+    ? formatTerbilang(grandTotal)
+    : formatTerbilangEnglish(grandTotal, curr.code);
+
+  const hasAnyPackaging = po.details.some((d) => {
+    const baseUnit = d.unit || d.item.unit || "pcs";
+    const rawPkgUnit = (d.packageUnit || d.item.packageUnit || "").trim();
+    const pkgSize = Number(d.item.packageSize ?? 0);
+    return Boolean(
+      rawPkgUnit &&
+      rawPkgUnit.toLowerCase() !== baseUnit.toLowerCase() &&
+      (pkgSize > 1 || (d.packageQty !== null && d.packageQty !== undefined && d.packageQty > 0))
+    );
+  });
+
+  const isToyotaTsusho = Boolean(po.supplier?.name?.toUpperCase().includes("TOYOTA TSUSHO"));
 
   return (
     <div className="print-outer-container min-h-screen bg-slate-200/80 py-8 print:py-0 print:m-0 print:bg-white text-black font-['Palatino_Linotype',_'Book_Antiqua',_Palatino,_Georgia,_serif]">
@@ -324,11 +506,31 @@ export default async function PrintPurchaseOrderPage({
                 <tr className="border-b border-black text-center font-bold bg-gray-50/70">
                   <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-8">NO</th>
                   <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-left">DESCRIPTIONS</th>
-                  <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28">PACKAGE</th>
-                  <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-right">QTY</th>
-                  <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-center">UNIT</th>
-                  <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-right">QTY</th>
-                  <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-center">UNIT</th>
+                  {isToyotaTsusho ? (
+                    <>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28 text-center">PART NO.</th>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28 text-center">MANUFACTURER</th>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-16 text-right">QTY</th>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-center">UNIT</th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28">PACKAGE</th>
+                      {hasAnyPackaging ? (
+                        <>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-right">QTY</th>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-center">UNIT</th>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-right">QTY</th>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-center">UNIT</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-16 text-right">QTY</th>
+                          <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-14 text-center">UNIT</th>
+                        </>
+                      )}
+                    </>
+                  )}
                   <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-24 text-right">UNIT PRICE</th>
                   <th className="p-1.5 print:py-0.5 print:px-1 w-28 text-right">AMOUNT</th>
                 </tr>
@@ -336,16 +538,76 @@ export default async function PrintPurchaseOrderPage({
               <tbody>
                 {po.details.map((d, index) => {
                   const price = Number(d.unitPrice);
-                  const lineTotal = d.qty * price;
-                  const pkgSize = Number(d.item.packageSize ?? 1);
-                  const pkgCount = pkgSize > 0 ? Math.ceil(d.qty / pkgSize) : (d.packageQty ?? d.qty);
-                  const pkgUnit = d.packageUnit || d.item.packageUnit || "pail";
-                  const baseUnit = d.unit || d.item.unit || "kg";
+                  const lineTotal = curr.code === "JPY" ? Math.round(d.qty * price) : d.qty * price;
 
-                  // Format PACKAGE column e.g. "1 pail = 16 kg"
-                  const packageText = pkgSize > 0 && pkgUnit.toLowerCase() !== baseUnit.toLowerCase()
-                    ? `1 ${pkgUnit.toLowerCase()} = ${pkgSize} ${baseUnit.toLowerCase()}`
-                    : `-`;
+                  if (isToyotaTsusho) {
+                    const { partNo, manufacturer, cleanUnit } = extractPartAndMfr(d);
+                    return (
+                      <tr key={d.id} className="border-b border-black/80 hover:bg-slate-50/30">
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top">
+                          {index + 1}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 align-top font-semibold text-black">
+                          {d.item.name}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top font-mono text-gray-800 whitespace-nowrap">
+                          {partNo}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-800">
+                          {manufacturer}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
+                          {d.qty.toLocaleString("id-ID")}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
+                          {cleanUnit}
+                        </td>
+                        <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top whitespace-nowrap">
+                          {curr.symbol} {formatCurrencyNumber(price, curr.code)}
+                        </td>
+                        <td className="p-1.5 print:py-0.5 print:px-1 text-right align-top font-semibold whitespace-nowrap">
+                          {curr.symbol} {formatCurrencyNumber(lineTotal, curr.code)}
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const baseUnit = d.unit || d.item.unit || "pcs";
+                  const rawPkgUnit = (d.packageUnit || d.item.packageUnit || "").trim();
+                  const pkgSize = Number(d.item.packageSize ?? 0);
+
+                  // Hanya hitung & tampilkan kemasan jika memang ada kemasan per pail/can/drum
+                  const hasPackaging = Boolean(
+                    rawPkgUnit &&
+                    rawPkgUnit.toLowerCase() !== baseUnit.toLowerCase() &&
+                    (pkgSize > 1 || (d.packageQty !== null && d.packageQty !== undefined && d.packageQty > 0))
+                  );
+
+                  let packageText = "-";
+                  let pkgQtyDisplay = "-";
+                  let pkgUnitDisplay = "-";
+
+                  if (hasPackaging) {
+                    const effectivePkgSize = pkgSize > 1
+                      ? pkgSize
+                      : (d.packageQty && d.qty ? Math.round(d.qty / d.packageQty) : 0);
+
+                    packageText = effectivePkgSize > 0
+                      ? `1 ${rawPkgUnit.toLowerCase()} = ${effectivePkgSize} ${baseUnit.toLowerCase()}`
+                      : `per ${rawPkgUnit.toLowerCase()}`;
+
+                    const calculatedCount = d.packageQty ?? (pkgSize > 0 ? Math.ceil(d.qty / pkgSize) : null);
+                    pkgQtyDisplay = calculatedCount !== null ? calculatedCount.toLocaleString("id-ID") : "-";
+                    pkgUnitDisplay = rawPkgUnit;
+                  } else if (d.notes) {
+                    const specMatch = d.notes.match(/Spec\s*:\s*([^|;\n]+)/i);
+                    if (specMatch) {
+                      packageText = specMatch[1].trim();
+                    }
+                  }
+
+                  const originMatch = d.notes?.match(/(Made\s*In\s*[^|;\n]+|Country\s*Of\s*Origin[^|;\n]+)/i);
+                  const originDisplay = originMatch ? originMatch[1].trim() : null;
 
                   return (
                     <tr key={d.id} className="border-b border-black/80 hover:bg-slate-50/30">
@@ -354,7 +616,12 @@ export default async function PrintPurchaseOrderPage({
                       </td>
                       <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 align-top">
                         <span className="font-semibold text-black">{d.item.name}</span>
-                        {d.item.code && d.item.code !== d.item.name && (
+                        {originDisplay && (
+                          <span className="text-[10px] print:text-[8.5px] text-gray-700 block italic">
+                            {originDisplay}
+                          </span>
+                        )}
+                        {d.item.code && d.item.code !== d.item.name && !d.item.code.startsWith("ITM-AUTO") && (
                           <span className="text-[10px] print:text-[8px] text-gray-600 block">
                             Code: {d.item.code}
                           </span>
@@ -363,48 +630,46 @@ export default async function PrintPurchaseOrderPage({
                       <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top whitespace-nowrap">
                         {packageText}
                       </td>
-                      <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
-                        {pkgCount.toLocaleString("id-ID")}
-                      </td>
-                      <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
-                        {pkgUnit}
-                      </td>
-                      <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
-                        {d.qty.toLocaleString("id-ID")}
-                      </td>
-                      <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
-                        {baseUnit}
-                      </td>
+                      {hasAnyPackaging ? (
+                        <>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
+                            {pkgQtyDisplay}
+                          </td>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
+                            {pkgUnitDisplay}
+                          </td>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
+                            {d.qty.toLocaleString("id-ID")}
+                          </td>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
+                            {baseUnit}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top font-medium">
+                            {d.qty.toLocaleString("id-ID")}
+                          </td>
+                          <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top text-gray-700">
+                            {baseUnit}
+                          </td>
+                        </>
+                      )}
                       <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right align-top whitespace-nowrap">
-                        {formatCurrencyNumber(price)}
+                        {curr.symbol} {formatCurrencyNumber(price, curr.code)}
                       </td>
                       <td className="p-1.5 print:py-0.5 print:px-1 text-right align-top font-semibold whitespace-nowrap">
-                        {formatCurrencyNumber(lineTotal)}
+                        {curr.symbol} {formatCurrencyNumber(lineTotal, curr.code)}
                       </td>
                     </tr>
                   );
                 })}
-
-                {/* Optional empty row only on screen when 1 item, hidden on print */}
-                {po.details.length === 1 && (
-                  <tr className="border-b border-black/40 h-6 text-transparent print:hidden">
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td className="border-r border-black">&nbsp;</td>
-                    <td>&nbsp;</td>
-                  </tr>
-                )}
               </tbody>
 
               {/* Table Subtotals (Rows 41-43 in SRI Template) */}
               <tfoot>
                 <tr className="border-t-2 border-black">
-                  <td colSpan={5} rowSpan={3} className="border-r border-black p-1.5 print:p-1 align-top text-[10px] print:text-[8.5px]">
+                  <td colSpan={isToyotaTsusho ? 4 : (hasAnyPackaging ? 5 : 3)} rowSpan={3} className="border-r border-black p-1.5 print:p-1 align-top text-[10px] print:text-[8.5px]">
                     <div className="space-y-0.5 text-gray-800">
                       <div className="flex items-start">
                         <span className="font-bold w-12 shrink-0">Notes :</span>
@@ -429,15 +694,15 @@ export default async function PrintPurchaseOrderPage({
                     SUB TOTAL
                   </td>
                   <td colSpan={2} className="p-1.5 print:py-0.5 print:px-1 text-right font-bold whitespace-nowrap">
-                    Rp {formatCurrencyNumber(subtotal)}
+                    {curr.symbol} {formatCurrencyNumber(subtotal, curr.code)}
                   </td>
                 </tr>
                 <tr className="border-t border-black">
                   <td colSpan={2} className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-right font-bold uppercase tracking-wider text-[10px] print:text-[8.5px] bg-gray-50/50">
-                    VAT (11%)
+                    {curr.isForeign ? "VAT (0% / IMPORT)" : "VAT (11%)"}
                   </td>
                   <td colSpan={2} className="p-1.5 print:py-0.5 print:px-1 text-right font-semibold whitespace-nowrap">
-                    Rp {formatCurrencyNumber(vatAmount)}
+                    {curr.isForeign ? "-" : `${curr.symbol} ${formatCurrencyNumber(vatAmount, curr.code)}`}
                   </td>
                 </tr>
                 <tr className="border-t-2 border-black bg-gray-50/80">
@@ -445,7 +710,7 @@ export default async function PrintPurchaseOrderPage({
                     TOTAL
                   </td>
                   <td colSpan={2} className="p-1.5 print:py-0.5 print:px-1 text-right font-bold text-[12px] print:text-[10px] whitespace-nowrap">
-                    Rp {formatCurrencyNumber(grandTotal)}
+                    {curr.symbol} {formatCurrencyNumber(grandTotal, curr.code)}
                   </td>
                 </tr>
               </tfoot>
@@ -454,8 +719,10 @@ export default async function PrintPurchaseOrderPage({
 
           {/* Terbilang Section */}
           <div className="mt-1.5 print:mt-1 py-0.5 px-2 border border-black/60 bg-gray-50/40 text-[10px] print:text-[8.5px] flex items-center gap-2">
-            <span className="font-bold uppercase tracking-wider text-gray-700 shrink-0">Terbilang :</span>
-            <span className="font-semibold italic text-black capitalize">
+            <span className="font-bold uppercase tracking-wider text-gray-700 shrink-0">
+              {curr.isForeign ? "Say / In Words :" : "Terbilang :"}
+            </span>
+            <span className="font-semibold italic text-black">
               # {terbilangText} #
             </span>
           </div>
@@ -469,10 +736,8 @@ export default async function PrintPurchaseOrderPage({
               {(() => {
                 const remarks: React.ReactNode[] = [];
 
-                // 1. Price As per Your Quotations (Hanya tampil jika ada isi)
-                if (po.notes && po.notes.trim()) {
-                  remarks.push(<span>{formatQuotationRemark(po.notes)}</span>);
-                }
+                // 1. Price As per Your Quotations (selalu menjadi point 1, tidak double)
+                remarks.push(<span>{formatQuotationRemark(po.notes)}</span>);
 
                 remarks.push(
                   <span>Please notify us immediately if you are unable to ship as specified.</span>

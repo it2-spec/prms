@@ -8,7 +8,7 @@ const globalForPrisma = globalThis as unknown as {
   pgPool?: Pool;
 };
 
-const SCHEMA_VERSION = "2026-10-09-v12-item-departments";
+const SCHEMA_VERSION = "2026-11-02-v13-item-alias";
 
 function getPool(): Pool {
   if (!globalForPrisma.pgPool) {

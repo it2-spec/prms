@@ -162,13 +162,13 @@ export default function PushNotificationManager() {
         try {
           reg.showNotification("Notifikasi PRMS Aktif", {
             body: "Notifikasi desktop berhasil diaktifkan! Anda akan menerima update PO secara real-time.",
-            icon: "/prms.png",
-            badge: "/prms.png",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
           });
         } catch {
           new Notification("Notifikasi PRMS Aktif", {
             body: "Notifikasi desktop berhasil diaktifkan! Anda akan menerima update PO secara real-time.",
-            icon: "/prms.png",
+            icon: "/icon-192.png",
           });
         }
       }

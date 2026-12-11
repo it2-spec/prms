@@ -80,16 +80,29 @@ async function main() {
   });
 
   // Warehouse
-  const wh = await prisma.warehouse.upsert({
-    where: { code: "WH001" },
+  const whPlant1 = await prisma.warehouse.upsert({
+    where: { code: "WH-PLANT1" },
     update: {},
-    create: { code: "WH001", name: "Gudang Pusat", address: "Kawasan Industri Cikarang" },
+    create: { code: "WH-PLANT1", name: "Painting Plant 1 Area", address: "Kawasan Plant 1 PT. SRI" },
   });
-  const wh2 = await prisma.warehouse.upsert({
-    where: { code: "WH002" },
+  const whPlant2 = await prisma.warehouse.upsert({
+    where: { code: "WH-PLANT2" },
     update: {},
-    create: { code: "WH002", name: "Gudang Cabang", address: "Kawasan Industri Karawang" },
+    create: { code: "WH-PLANT2", name: "Painting Plant 2 Area", address: "Kawasan Plant 2 PT. SRI" },
   });
+  const whPrep = await prisma.warehouse.upsert({
+    where: { code: "WH-PREP" },
+    update: {},
+    create: { code: "WH-PREP", name: "Production Preparation Area", address: "Kawasan Production Preparation PT. SRI" },
+  });
+  const whPpic = await prisma.warehouse.upsert({
+    where: { code: "WH-PPIC" },
+    update: {},
+    create: { code: "WH-PPIC", name: "Warehouse Child Part PPIC", address: "Area PPIC & Child Part PT. SRI" },
+  });
+
+  const wh = whPlant1;
+  const wh2 = whPlant2;
 
   // Items
   const items: { code: string; name: string; unit: string }[] = [
@@ -345,19 +358,18 @@ async function main() {
     });
   }
 
-  // 11 Departments
+  // 10 Canonical Departments
   const departments = [
-    { code: "PNT-1", name: "Painting Plant 1" },
-    { code: "PNT-2", name: "Painting Plant 2" },
-    { code: "INJ", name: "Injection Moulding" },
+    { code: "PA", name: "Painting 1" },
+    { code: "PB", name: "Painting 2" },
+    { code: "MLD", name: "Molding" },
     { code: "ASSY", name: "Assembly" },
     { code: "PP", name: "Production Preparation" },
     { code: "QC", name: "Quality Control / QA" },
-    { code: "ENG", name: "Maintenance / Engineering" },
-    { code: "WHS", name: "Warehouse & Logistic" },
-    { code: "PPIC", name: "Production Planning & Inventory Control" },
-    { code: "PUR", name: "Purchasing" },
-    { code: "GA", name: "General Affair & HR" },
+    { code: "MTC", name: "Maintenance" },
+    { code: "PPIC", name: "PPIC & Logistics" },
+    { code: "GA", name: "HRGA" },
+    { code: "PLT", name: "Plating" },
   ];
 
   for (const dept of departments) {
