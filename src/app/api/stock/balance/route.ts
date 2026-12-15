@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const warehouseId = searchParams.get("warehouseId");
 
   if (!itemCode) {
-    return NextResponse.json({ error: "itemCode wajib diisi" }, { status: 400 });
+    return NextResponse.json({ error: "itemCode is required" }, { status: 400 });
   }
 
   const item = await prisma.item.findFirst({
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   });
 
   if (!item) {
-    return NextResponse.json({ error: `Item dengan kode/painting "${itemCode}" tidak ditemukan` }, { status: 404 });
+    return NextResponse.json({ error: `Item with code/painting "${itemCode}" not found` }, { status: 404 });
   }
 
   const pkgSize = Number(item.packageSize ?? 1) || 1;

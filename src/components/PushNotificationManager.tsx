@@ -29,7 +29,7 @@ function getDeviceInfo(): { deviceName: string; userAgent: string } {
   else if (ua.includes("Chrome/")) browser = "Chrome";
   else if (ua.includes("Safari/")) browser = "Safari";
 
-  let os = "Perangkat";
+  let os = "Device";
   if (ua.includes("Windows NT 10.0") || ua.includes("Windows NT 11.0")) os = "Windows 10/11";
   else if (ua.includes("Windows")) os = "Windows";
   else if (ua.includes("Macintosh")) os = "MacOS";
@@ -158,16 +158,16 @@ export default function PushNotificationManager() {
           }),
         }).catch(() => {});
 
-        // Tampilkan notifikasi konfirmasi langsung di desktop
+        // Show immediate confirmation notification on desktop
         try {
-          reg.showNotification("Notifikasi PRMS Aktif", {
-            body: "Notifikasi desktop berhasil diaktifkan! Anda akan menerima update PO secara real-time.",
+          reg.showNotification("VELTO Notifications Enabled", {
+            body: "Desktop notifications enabled! You will receive real-time PO and PR updates.",
             icon: "/icon-192.png",
             badge: "/icon-192.png",
           });
         } catch {
-          new Notification("Notifikasi PRMS Aktif", {
-            body: "Notifikasi desktop berhasil diaktifkan! Anda akan menerima update PO secara real-time.",
+          new Notification("VELTO Notifications Enabled", {
+            body: "Desktop notifications enabled! You will receive real-time PO and PR updates.",
             icon: "/icon-192.png",
           });
         }
@@ -196,18 +196,18 @@ export default function PushNotificationManager() {
             </div>
             <div>
               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                Aktifkan Notifikasi Perangkat
+                Enable Device Notifications
                 <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
               </h4>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                Dapatkan pemberitahuan instan saat ada PO baru, approval Manager &amp; Presdir, serta update kiriman di layar Anda.
+                Get instant alerts for new POs, Manager &amp; President Director approvals, and delivery updates right on your screen.
               </p>
             </div>
           </div>
           <button
             onClick={handleDismiss}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-            title="Tutup"
+            title="Close"
           >
             <X className="w-4 h-4" />
           </button>
@@ -219,7 +219,7 @@ export default function PushNotificationManager() {
             disabled={loading}
             className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
           >
-            Nanti Saja
+            Maybe Later
           </button>
           <button
             onClick={handleEnablePush}
@@ -227,7 +227,7 @@ export default function PushNotificationManager() {
             className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>{loading ? "Memproses..." : "Aktifkan Sekarang"}</span>
+            <span>{loading ? "Enabling..." : "Enable Now"}</span>
           </button>
         </div>
       </div>

@@ -70,13 +70,13 @@ export default function ImportItemsPage() {
       const data = await res.json();
 
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal membaca file Excel");
+        setError(data.error || "Failed to read Excel file");
         return;
       }
 
       setParsedItems(data.items);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan");
+      setError(err.message || "An error occurred");
     } finally {
       setLoading(false);
     }
@@ -97,13 +97,13 @@ export default function ImportItemsPage() {
       const data = await res.json();
 
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal menyimpan item");
+        setError(data.error || "Failed to save items");
         return;
       }
 
       setCommitResult(data);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan");
+      setError(err.message || "An error occurred");
     } finally {
       setSaving(false);
     }
@@ -128,16 +128,16 @@ export default function ImportItemsPage() {
   return (
     <div className="space-y-4">
       <PageTitle
-        title="Import Master Item dari Excel"
-        subtitle="Upload file Excel untuk memasukkan data item secara massal"
-        breadcrumb={["Master Data", "Item", "Import Excel"]}
+        title="Import Master Items from Excel"
+        subtitle="Upload an Excel file to bulk-import item data"
+        breadcrumb={["Master Data", "Items", "Import Excel"]}
         action={
           <Button
             variant="secondary"
             className="gap-2"
             onClick={() => router.push("/purchasing/items")}
           >
-            <ArrowLeft className="w-4 h-4" /> Kembali ke Master Item
+            <ArrowLeft className="w-4 h-4" /> Back to Master Items
           </Button>
         }
       />
@@ -147,8 +147,8 @@ export default function ImportItemsPage() {
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">1</div>
           <div>
-            <p className="font-semibold text-slate-800 text-sm">Upload File Excel</p>
-            <p className="text-xs text-slate-500">Format kolom: DESCRIPTIONS | package unit | package size | unit | harga /kg</p>
+            <p className="font-semibold text-slate-800 text-sm">Upload Excel File</p>
+            <p className="text-xs text-slate-500">Column format: DESCRIPTIONS | package unit | package size | unit | harga /kg</p>
           </div>
         </div>
 
@@ -156,7 +156,7 @@ export default function ImportItemsPage() {
         <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-100 flex gap-3">
           <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
           <div className="text-xs text-blue-700">
-            <p className="font-semibold mb-1">Format Excel yang Didukung:</p>
+            <p className="font-semibold mb-1">Supported Excel Format:</p>
             <table className="text-xs">
               <thead>
                 <tr className="text-blue-500">
@@ -189,8 +189,8 @@ export default function ImportItemsPage() {
               <FileSpreadsheet className="w-7 h-7 text-slate-400" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-semibold text-slate-700">Klik untuk memilih file Excel</p>
-              <p className="text-xs text-slate-400 mt-1">Format: .xlsx atau .xls</p>
+              <p className="text-sm font-semibold text-slate-700">Click to select an Excel file</p>
+              <p className="text-xs text-slate-400 mt-1">Format: .xlsx or .xls</p>
             </div>
             <input
               ref={fileInputRef}
@@ -206,7 +206,7 @@ export default function ImportItemsPage() {
         {loading && (
           <div className="flex items-center justify-center gap-3 py-10">
             <RefreshCw className="w-5 h-5 text-primary animate-spin" />
-            <span className="text-sm text-slate-600">Membaca file Excel...</span>
+            <span className="text-sm text-slate-600">Reading Excel file...</span>
           </div>
         )}
 
@@ -215,9 +215,9 @@ export default function ImportItemsPage() {
             <FileSpreadsheet className="w-5 h-5 text-emerald-600 flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-emerald-800 truncate">{file.name}</p>
-              <p className="text-xs text-emerald-600">{parsedItems.length} item berhasil dibaca dari file</p>
+              <p className="text-xs text-emerald-600">{parsedItems.length} items parsed from file</p>
             </div>
-            <button onClick={handleReset} className="p-1.5 hover:bg-emerald-100 rounded-lg" title="Ganti file">
+            <button onClick={handleReset} className="p-1.5 hover:bg-emerald-100 rounded-lg" title="Change file">
               <Trash2 className="w-4 h-4 text-emerald-500" />
             </button>
           </div>
@@ -238,8 +238,8 @@ export default function ImportItemsPage() {
             <div className="flex items-center gap-3 mb-4">
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">2</div>
               <div className="flex-1">
-                <p className="font-semibold text-slate-800 text-sm">Pengaturan Import</p>
-                <p className="text-xs text-slate-500">Pilih apa yang terjadi jika item sudah ada</p>
+                <p className="font-semibold text-slate-800 text-sm">Import Settings</p>
+                <p className="text-xs text-slate-500">Choose what happens when an item already exists</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -247,20 +247,20 @@ export default function ImportItemsPage() {
                 [
                   {
                     key: "upsert" as ImportMode,
-                    label: "Update & Tambah",
-                    desc: "Item baru dibuat, item yang sudah ada diperbarui (nama, kemasan, harga)",
+                    label: "Update & Add",
+                    desc: "Create new items and update existing ones (name, packaging, price)",
                     color: "blue",
                   },
                   {
                     key: "skip_existing" as ImportMode,
-                    label: "Hanya Tambah Baru",
-                    desc: "Hanya item baru yang dibuat, item yang sudah ada dilewati",
+                    label: "Add New Only",
+                    desc: "Only create new items; skip items that already exist",
                     color: "emerald",
                   },
                   {
                     key: "overwrite" as ImportMode,
-                    label: "Timpa Semua",
-                    desc: "Semua data diperbarui, termasuk menimpa harga yang sudah ada",
+                    label: "Overwrite All",
+                    desc: "Update all data, including overwriting existing prices",
                     color: "amber",
                   },
                 ] as const
@@ -290,13 +290,13 @@ export default function ImportItemsPage() {
             <div className="flex items-center gap-3 mb-4">
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">3</div>
               <div className="flex-1">
-                <p className="font-semibold text-slate-800 text-sm">Preview Data ({parsedItems.length} item)</p>
-                <p className="text-xs text-slate-500">Review data sebelum disimpan</p>
+                <p className="font-semibold text-slate-800 text-sm">Data Preview ({parsedItems.length} items)</p>
+                <p className="text-xs text-slate-500">Review data before saving</p>
               </div>
               <div className="relative">
                 <input
                   type="text"
-                  placeholder="Cari item..."
+                  placeholder="Search items..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-3 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -309,19 +309,19 @@ export default function ImportItemsPage() {
                 <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider font-semibold">
                   <tr>
                     <th className="px-3 py-2.5">#</th>
-                    <th className="px-3 py-2.5">Descriptions</th>
+                    <th className="px-3 py-2.5">Description</th>
                     <th className="px-3 py-2.5 text-center">Package Unit</th>
                     <th className="px-3 py-2.5 text-center">Package Size</th>
                     <th className="px-3 py-2.5 text-center">Unit</th>
-                    <th className="px-3 py-2.5 text-right">Harga /Unit</th>
-                    <th className="px-3 py-2.5 text-right">Harga /Kemasan</th>
+                    <th className="px-3 py-2.5 text-right">Price / Unit</th>
+                    <th className="px-3 py-2.5 text-right">Price / Package</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredItems.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-3 py-6 text-center text-slate-400 text-xs">
-                        Tidak ada item ditemukan
+                        No items found
                       </td>
                     </tr>
                   ) : (
@@ -363,7 +363,7 @@ export default function ImportItemsPage() {
                             {hargaKemasan != null ? (
                               <span className="text-slate-700">
                                 {formatRp(hargaKemasan)}
-                                <span className="text-slate-400 ml-0.5">/{item.packageUnit || "kemasan"}</span>
+                                <span className="text-slate-400 ml-0.5">/{item.packageUnit || "pkg"}</span>
                               </span>
                             ) : <span className="text-slate-300">—</span>}
                           </td>
@@ -377,11 +377,11 @@ export default function ImportItemsPage() {
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100">
               <p className="text-xs text-slate-500">
-                Total: <strong>{parsedItems.length}</strong> item akan diproses
+                Total: <strong>{parsedItems.length}</strong> items to process
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={handleReset} disabled={saving}>
-                  <RefreshCw className="w-4 h-4 mr-1" /> Ganti File
+                  <RefreshCw className="w-4 h-4 mr-1" /> Change File
                 </Button>
                 <Button
                   variant="primary"
@@ -390,9 +390,9 @@ export default function ImportItemsPage() {
                   className="gap-2"
                 >
                   {saving ? (
-                    <><RefreshCw className="w-4 h-4 animate-spin" /> Menyimpan...</>
+                    <><RefreshCw className="w-4 h-4 animate-spin" /> Saving...</>
                   ) : (
-                    <><Save className="w-4 h-4" /> Simpan {parsedItems.length} Item</>
+                    <><Save className="w-4 h-4" /> Save {parsedItems.length} Items</>
                   )}
                 </Button>
               </div>
@@ -409,29 +409,29 @@ export default function ImportItemsPage() {
               <CheckCircle2 className="w-8 h-8 text-emerald-600" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-800">Import Berhasil!</h3>
+              <h3 className="text-lg font-bold text-slate-800">Import Successful!</h3>
               <p className="text-sm text-slate-500 mt-1">{commitResult.message}</p>
             </div>
             <div className="flex gap-4">
               <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-100 text-center min-w-[80px]">
                 <p className="text-2xl font-bold text-emerald-700">{commitResult.created}</p>
-                <p className="text-xs text-emerald-600 mt-0.5">Item Baru</p>
+                <p className="text-xs text-emerald-600 mt-0.5">Created</p>
               </div>
               <div className="px-4 py-3 rounded-xl bg-blue-50 border border-blue-100 text-center min-w-[80px]">
                 <p className="text-2xl font-bold text-blue-700">{commitResult.updated}</p>
-                <p className="text-xs text-blue-600 mt-0.5">Diperbarui</p>
+                <p className="text-xs text-blue-600 mt-0.5">Updated</p>
               </div>
               <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 text-center min-w-[80px]">
                 <p className="text-2xl font-bold text-slate-500">{commitResult.skipped}</p>
-                <p className="text-xs text-slate-400 mt-0.5">Dilewati</p>
+                <p className="text-xs text-slate-400 mt-0.5">Skipped</p>
               </div>
             </div>
             <div className="flex gap-3 mt-2">
               <Button variant="secondary" onClick={handleReset}>
-                <Upload className="w-4 h-4 mr-1" /> Import File Lain
+                <Upload className="w-4 h-4 mr-1" /> Import Another File
               </Button>
               <Button variant="primary" onClick={() => router.push("/purchasing/items")}>
-                <Package className="w-4 h-4 mr-1" /> Lihat Master Item
+                <Package className="w-4 h-4 mr-1" /> View Master Items
               </Button>
             </div>
           </div>

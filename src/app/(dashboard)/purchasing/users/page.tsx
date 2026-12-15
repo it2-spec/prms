@@ -12,6 +12,8 @@ import {
   XCircle,
   User,
   Shield,
+  ShieldCheck,
+  KeyRound,
   Eye,
   EyeOff,
   RefreshCw,
@@ -51,6 +53,8 @@ type UserData = {
   isActive: boolean;
   approvalLevel?: number;
   signatureImage?: string | null;
+  mfaEnabled?: boolean;
+  mfaRequired?: boolean;
   createdAt: string;
 };
 
@@ -66,42 +70,42 @@ const ROLE_META: Record<
     badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
     activeClass: "border-indigo-500 bg-indigo-50/60 text-indigo-900 ring-2 ring-indigo-500/20",
     icon: Shield,
-    desc: "Kelola PO, master data & penerimaan",
+    desc: "Manage POs, master data & receivings",
   },
   WAREHOUSE: {
     label: "Warehouse",
     badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
     activeClass: "border-amber-500 bg-amber-50/60 text-amber-900 ring-2 ring-amber-500/20",
     icon: WarehouseIcon,
-    desc: "Scan QR & konfirmasi fisik barang",
+    desc: "Scan QR & confirm physical goods receipt",
   },
   SUPPLIER: {
     label: "Supplier",
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
     activeClass: "border-emerald-500 bg-emerald-50/60 text-emerald-900 ring-2 ring-emerald-500/20",
     icon: Building2,
-    desc: "Cetak surat jalan, QR & pantau PO",
+    desc: "Print delivery notes, QR codes & track POs",
   },
   ADMIN_PRODUKSI: {
-    label: "Admin Produksi",
+    label: "Production Admin",
     badgeClass: "bg-orange-50 text-orange-700 border-orange-200",
     activeClass: "border-orange-500 bg-orange-50/60 text-orange-900 ring-2 ring-orange-500/20",
     icon: Factory,
-    desc: "Buat PR departemen produksi (Molding, Plating, Painting)",
+    desc: "Create production dept PRs (Molding, Plating, Painting)",
   },
   ADMIN_INDIRECT: {
-    label: "Admin Indirect",
+    label: "Indirect Admin",
     badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
     activeClass: "border-purple-500 bg-purple-50/60 text-purple-900 ring-2 ring-purple-500/20",
     icon: UsersIcon,
-    desc: "Buat PR departemen indirect (PP, QC, QA, Assy, PPIC)",
+    desc: "Create indirect dept PRs (PP,QC,QA, Assembly, PPIC & Logistics, Maintenance, HR GA)",
   },
   DEPT_APPROVER: {
     label: "Dept Approver",
     badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
     activeClass: "border-rose-500 bg-rose-50/60 text-rose-900 ring-2 ring-rose-500/20",
     icon: CheckCircle,
-    desc: "SPV / Manager Dept untuk approval PR internal",
+    desc: "Dept Supervisor / Manager for internal PR approval",
   },
 };
 
@@ -128,6 +132,7 @@ export default function UsersPage() {
     departments: [] as string[],
     isActive: true,
     approvalLevel: 0,
+    mfaRequired: false,
   });
 
   const [signatureTarget, setSignatureTarget] = useState<UserData | null>(null);
@@ -137,6 +142,9 @@ export default function UsersPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<UserData | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resetMfaTarget, setResetMfaTarget] = useState<UserData | null>(null);
+  const [resettingMfa, setResettingMfa] = useState(false);
+  const [resetMfaError, setResetMfaError] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -176,6 +184,7 @@ export default function UsersPage() {
       departments: [],
       isActive: true,
       approvalLevel: 0,
+      mfaRequired: false,
     });
     setError(null);
     setShowPassword(false);
@@ -195,6 +204,7 @@ export default function UsersPage() {
       departments: u.departments ?? [],
       isActive: u.isActive,
       approvalLevel: u.approvalLevel ?? 0,
+      mfaRequired: Boolean(u.mfaRequired),
     });
     setError(null);
     setShowPassword(false);
@@ -222,6 +232,7 @@ export default function UsersPage() {
             : [],
         isActive: form.isActive,
         approvalLevel: form.role === "PURCHASING" ? form.approvalLevel : (form.role === "DEPT_APPROVER" ? 1 : 0),
+        mfaRequired: form.mfaRequired,
       };
 
       const res = await fetch("/api/master/users", {
@@ -232,14 +243,14 @@ export default function UsersPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Terjadi kesalahan saat menyimpan akun");
+        setError(data.error || "An error occurred while saving the account");
         return;
       }
 
       setShowModal(false);
       load();
     } catch (e: any) {
-      setError(e.message || "Terjadi kesalahan jaringan");
+      setError(e.message || "Network error occurred");
     } finally {
       setSaving(false);
     }
@@ -252,15 +263,38 @@ export default function UsersPage() {
       const res = await fetch(`/api/master/users?id=${u.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
-        setDeleteError(data.error || "Gagal menghapus user");
+        setDeleteError(data.error || "Failed to delete user");
         return;
       }
       setDeleteConfirm(null);
       load();
     } catch (e: any) {
-      setDeleteError(e.message || "Terjadi kesalahan saat menghapus user");
+      setDeleteError(e.message || "An error occurred while deleting the user");
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleResetMfa(u: UserData) {
+    setResettingMfa(true);
+    setResetMfaError(null);
+    try {
+      const res = await fetch("/api/master/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: u.id, action: "reset_mfa" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResetMfaError(data.error || "Failed to reset 2FA");
+        return;
+      }
+      setResetMfaTarget(null);
+      load();
+    } catch (e: any) {
+      setResetMfaError(e.message || "An error occurred while resetting 2FA");
+    } finally {
+      setResettingMfa(false);
     }
   }
 
@@ -286,12 +320,12 @@ export default function UsersPage() {
     <div className="space-y-6">
       <PageTitle
         title="Account Management"
-        subtitle="Kelola akun pengguna dan hak akses sistem"
+        subtitle="Manage user accounts and system permissions"
         breadcrumb={["Master Data", "Account Management"]}
         action={
           <Button onClick={openCreate} variant="primary" className="gap-2">
             <Plus className="w-4 h-4" />
-            Tambah Akun
+            Add Account
           </Button>
         }
       />
@@ -300,11 +334,11 @@ export default function UsersPage() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
           {
-            label: "Total Akun",
+            label: "Total Accounts",
             value: stats.total,
             color: "text-indigo-600 bg-indigo-50 border-indigo-100",
             icon: User,
-            sub: `${stats.active} akun aktif`,
+            sub: `${stats.active} active accounts`,
           },
           {
             label: "Purchasing",
@@ -318,14 +352,14 @@ export default function UsersPage() {
             value: stats.warehouse,
             color: "text-amber-600 bg-amber-50 border-amber-100",
             icon: WarehouseIcon,
-            sub: "Petugas gudang",
+            sub: "Warehouse staff",
           },
           {
             label: "Supplier",
             value: stats.supplier,
             color: "text-emerald-600 bg-emerald-50 border-emerald-100",
             icon: Building2,
-            sub: "Mitra pemasok",
+            sub: "Vendor partners",
           },
         ].map((s) => (
           <Card key={s.label} bodyClassName="!p-4">
@@ -352,7 +386,7 @@ export default function UsersPage() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari username, nama, atau email…"
+              placeholder="Search username, name, or email..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -380,7 +414,7 @@ export default function UsersPage() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                {r === "ALL" ? "Semua" : ROLE_META[r]?.label}
+                {r === "ALL" ? "All" : ROLE_META[r]?.label}
               </button>
             ))}
           </div>
@@ -393,28 +427,28 @@ export default function UsersPage() {
           {loading ? (
             <div className="flex items-center justify-center py-16 gap-3 text-slate-400">
               <RefreshCw className="w-5 h-5 animate-spin text-blue-500" />
-              <span className="text-sm">Memuat data pengguna...</span>
+              <span className="text-sm">Loading users...</span>
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 gap-2 text-slate-400">
               <User className="w-10 h-10 opacity-30" />
               <p className="text-sm">
                 {search || filterRole !== "ALL"
-                  ? "Tidak ada akun yang cocok dengan filter"
-                  : "Belum ada akun terdaftar"}
+                  ? "No accounts match the selected filter"
+                  : "No accounts registered yet"}
               </p>
             </div>
           ) : (
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
-                  <th className="px-4 py-3">Pengguna</th>
+                  <th className="px-4 py-3">User</th>
                   <th className="px-4 py-3">Username</th>
                   <th className="px-4 py-3">Role &amp; Level</th>
-                  <th className="px-4 py-3">Tanda Tangan (TTD)</th>
-                  <th className="px-4 py-3 hidden md:table-cell">Entitas Terkait</th>
+                  <th className="px-4 py-3">Signature</th>
+                  <th className="px-4 py-3 hidden md:table-cell">Linked Entity</th>
                   <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -448,10 +482,10 @@ export default function UsersPage() {
                         {u.role === "PURCHASING" && (
                           <span className="text-[10px] font-semibold text-slate-500">
                             {u.approvalLevel === 2
-                              ? "⭐ Presdir (L2 Final)"
+                              ? "⭐ President Director (L2 Final)"
                               : u.approvalLevel === 1
                               ? "🛡️ Manager (L1)"
-                              : "Staff Purchasing"}
+                              : "Purchasing Staff"}
                           </span>
                         )}
                       </div>
@@ -461,18 +495,18 @@ export default function UsersPage() {
                         <div
                           onClick={() => setSignatureTarget(u)}
                           className="group flex items-center gap-2 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition"
-                          title="Klik untuk ubah TTD"
+                          title="Click to update signature"
                         >
                           <div className="h-7 w-16 bg-white border border-slate-200 rounded flex items-center justify-center p-0.5 overflow-hidden">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={u.signatureImage}
-                              alt="TTD"
+                              alt="Signature"
                               className="max-h-full max-w-full object-contain"
                             />
                           </div>
                           <span className="text-[11px] text-emerald-600 font-medium group-hover:underline">
-                            Ada TTD
+                            Signed
                           </span>
                         </div>
                       ) : (
@@ -482,7 +516,7 @@ export default function UsersPage() {
                           className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-dashed border-slate-300 transition"
                         >
                           <PenTool className="w-3 h-3" />
-                          + Upload TTD
+                          + Upload Signature
                         </button>
                       )}
                     </td>
@@ -513,23 +547,47 @@ export default function UsersPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Badge color={u.isActive ? "green" : "red"}>
-                        {u.isActive ? "Aktif" : "Nonaktif"}
-                      </Badge>
+                      <div className="flex flex-col items-center gap-1">
+                        <Badge color={u.isActive ? "green" : "red"}>
+                          {u.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                        {u.mfaEnabled ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <ShieldCheck className="w-3 h-3" />
+                            2FA Active
+                          </span>
+                        ) : u.mfaRequired ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            2FA Required
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {u.mfaEnabled && (
+                          <button
+                            onClick={() => {
+                              setResetMfaTarget(u);
+                              setResetMfaError(null);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-amber-600 rounded-lg hover:bg-amber-50 transition-colors"
+                            title="Reset User 2FA"
+                          >
+                            <KeyRound className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           onClick={() => setSignatureTarget(u)}
                           className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50 transition-colors"
-                          title="Kelola Tanda Tangan"
+                          title="Manage Signature"
                         >
                           <PenTool className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => openEdit(u)}
                           className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-                          title="Edit Akun"
+                          title="Edit Account"
                         >
                           <Edit2 className="w-4 h-4 text-blue-600" />
                         </button>
@@ -539,7 +597,7 @@ export default function UsersPage() {
                             setDeleteError(null);
                           }}
                           className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-                          title="Hapus Akun"
+                          title="Delete Account"
                         >
                           <Trash2 className="w-4 h-4 text-rose-600" />
                         </button>
@@ -553,12 +611,12 @@ export default function UsersPage() {
         </div>
         {!loading && filtered.length > 0 && (
           <div className="px-4 py-3 border-t border-slate-100 text-xs text-slate-500 font-medium bg-slate-50/50">
-            Menampilkan {filtered.length} dari {users.length} akun pengguna
+            Showing {filtered.length} of {users.length} user accounts
           </div>
         )}
       </Card>
 
-      {/* Modal Create / Edit Akun */}
+      {/* Create / Edit Account Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-slate-100 flex flex-col max-h-[92vh] my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -570,12 +628,12 @@ export default function UsersPage() {
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    {editingUser ? "Edit Akun Pengguna" : "Tambah Akun Pengguna Baru"}
+                    {editingUser ? "Edit User Account" : "Add New User Account"}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {editingUser
-                      ? "Perbarui hak akses, kredensial login, dan entitas terkait"
-                      : "Buat kredensial login baru untuk tim internal atau mitra supplier"}
+                      ? "Update permissions, login credentials, and linked entity"
+                      : "Create new login credentials for internal staff or supplier partners"}
                   </p>
                 </div>
               </div>
@@ -600,7 +658,7 @@ export default function UsersPage() {
               {/* Role Selection Cards */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Role & Hak Akses <span className="text-rose-500">*</span>
+                  Role &amp; Permissions <span className="text-rose-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {(
@@ -630,7 +688,7 @@ export default function UsersPage() {
                               r === "ADMIN_PRODUKSI"
                                 ? ["Molding", "Plating", "Painting 1", "Painting 2"]
                                 : r === "ADMIN_INDIRECT"
-                                ? ["PP", "QC", "QA", "Assembly", "PPIC"]
+                                ? ["PP,QC,QA", "Assembly", "PPIC & Logistics", "Maintenance", "HR GA"]
                                 : r === "DEPT_APPROVER"
                                 ? ["Molding", "Painting 1"]
                                 : [],
@@ -676,17 +734,17 @@ export default function UsersPage() {
                 </div>
               </div>
 
-              {/* Hak Approval (Khusus Purchasing) */}
+              {/* Approval Level (Purchasing Only) */}
               {form.role === "PURCHASING" && (
                 <div className="p-4 rounded-xl border border-indigo-200/90 bg-indigo-50/40 space-y-2">
                   <label className="block text-xs font-bold text-indigo-900">
-                    Tingkat Persetujuan PO (Approval Level)
+                    PO Approval Level
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {[
-                      { level: 0, label: "Staff", desc: "Pembuat PO" },
-                      { level: 1, label: "Manager", desc: "Persetujuan L1" },
-                      { level: 2, label: "Presdir", desc: "Persetujuan L2 (Final)" },
+                      { level: 0, label: "Staff", desc: "PO Creator" },
+                      { level: 1, label: "Manager", desc: "L1 Approval" },
+                      { level: 2, label: "President Director", desc: "L2 Approval (Final)" },
                     ].map((opt) => (
                       <button
                         key={opt.level}
@@ -706,16 +764,16 @@ export default function UsersPage() {
                 </div>
               )}
 
-              {/* Nama Lengkap & Username */}
+              {/* Full Name & Username */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Nama Lengkap <span className="text-rose-500">*</span>
+                    Full Name <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
-                    placeholder="Contoh: Budi Santoso"
+                    placeholder="e.g., Budi Santoso"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
@@ -723,7 +781,7 @@ export default function UsersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Username Login <span className="text-rose-500">*</span>
+                    Login Username <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
                     <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 font-mono text-sm">
@@ -750,12 +808,12 @@ export default function UsersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Email <span className="text-slate-400 font-normal">(opsional)</span>
+                    Email <span className="text-slate-400 font-normal">(optional)</span>
                   </label>
                   <input
                     type="email"
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
-                    placeholder="user@perusahaan.com"
+                    placeholder="user@company.com"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                   />
@@ -765,7 +823,7 @@ export default function UsersPage() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Password{" "}
                     {editingUser ? (
-                      <span className="text-slate-400 font-normal">(opsional jika tidak diubah)</span>
+                      <span className="text-slate-400 font-normal">(leave blank to keep current)</span>
                     ) : (
                       <span className="text-rose-500">*</span>
                     )}
@@ -774,7 +832,7 @@ export default function UsersPage() {
                     <input
                       type={showPassword ? "text" : "password"}
                       className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all"
-                      placeholder={editingUser ? "•••••••• (tidak diubah)" : "Minimal 6 karakter"}
+                      placeholder={editingUser ? "•••••••• (unchanged)" : "Minimum 6 characters"}
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
                       autoComplete="new-password"
@@ -796,9 +854,9 @@ export default function UsersPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-emerald-600" />
-                      Hubungkan ke Mitra Supplier <span className="text-rose-500">*</span>
+                      Link to Supplier Partner <span className="text-rose-500">*</span>
                     </label>
-                    <span className="text-[11px] text-emerald-700 font-medium">Portal Akses Supplier</span>
+                    <span className="text-[11px] text-emerald-700 font-medium">Supplier Portal Access</span>
                   </div>
                   <SearchableSelect
                     options={suppliers
@@ -809,11 +867,11 @@ export default function UsersPage() {
                       }))}
                     value={form.supplierId}
                     onChange={(val) => setForm({ ...form, supplierId: val })}
-                    placeholder="-- Pilih Supplier --"
-                    searchPlaceholder="Cari nama atau kode supplier..."
+                    placeholder="-- Select Supplier --"
+                    searchPlaceholder="Search supplier name or code..."
                   />
                   <p className="text-[11px] text-emerald-700/90 leading-relaxed">
-                    Akun ini akan otomatis terhubung ke portal Supplier dan hanya dapat melihat Purchase Order serta Pengiriman milik supplier yang dipilih.
+                    This account will be linked to the Supplier Portal and can only view Purchase Orders and Deliveries for the selected supplier.
                   </p>
                 </div>
               )}
@@ -824,9 +882,9 @@ export default function UsersPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                       <WarehouseIcon className="w-4 h-4 text-amber-600" />
-                      Hubungkan ke Lokasi Gudang <span className="text-rose-500">*</span>
+                      Link to Warehouse Location <span className="text-rose-500">*</span>
                     </label>
-                    <span className="text-[11px] text-amber-700 font-medium">Penugasan Fisik Gudang</span>
+                    <span className="text-[11px] text-amber-700 font-medium">Physical Warehouse Assignment</span>
                   </div>
                   <SearchableSelect
                     options={warehouses
@@ -837,11 +895,11 @@ export default function UsersPage() {
                       }))}
                     value={form.warehouseId}
                     onChange={(val) => setForm({ ...form, warehouseId: val })}
-                    placeholder="-- Pilih Warehouse --"
-                    searchPlaceholder="Cari nama atau kode warehouse..."
+                    placeholder="-- Select Warehouse --"
+                    searchPlaceholder="Search warehouse name or code..."
                   />
                   <p className="text-[11px] text-amber-700/90 leading-relaxed">
-                    Akun ini akan dialokasikan ke gudang yang dipilih saat memindai QR Code dan mengonfirmasi penerimaan fisik barang di lapangan.
+                    This account will be assigned to the selected warehouse when scanning QR codes and confirming physical goods receipts on-site.
                   </p>
                 </div>
               )}
@@ -854,28 +912,28 @@ export default function UsersPage() {
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
                       <Factory className="w-4 h-4 text-indigo-600" />
-                      Departemen yang Dibawahi <span className="text-rose-500">*</span>
+                      Assigned Departments <span className="text-rose-500">*</span>
                     </label>
-                    <span className="text-[11px] text-indigo-700 font-medium">Bisa memilih lebih dari 1</span>
+                    <span className="text-[11px] text-indigo-700 font-medium">Multiple selection allowed</span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Tentukan departemen mana saja yang dapat dibuatkan Purchase Request (PR) atau di-approve oleh pengguna ini:
+                    Select which departments this user can create or approve Purchase Requests (PR) for:
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                     {(form.role === "ADMIN_PRODUKSI"
                       ? ["Molding", "Plating", "Painting 1", "Painting 2"]
                       : form.role === "ADMIN_INDIRECT"
-                      ? ["PP", "QC", "QA", "Assembly", "PPIC"]
+                      ? ["PP,QC,QA", "Assembly", "PPIC & Logistics", "Maintenance", "HR GA"]
                       : [
                           "Molding",
                           "Plating",
                           "Painting 1",
                           "Painting 2",
-                          "PP",
-                          "QC",
-                          "QA",
+                          "PP,QC,QA",
                           "Assembly",
-                          "PPIC",
+                          "PPIC & Logistics",
+                          "Maintenance",
+                          "HR GA",
                         ]
                     ).map((dept) => {
                       const isChecked = form.departments.includes(dept);
@@ -907,15 +965,43 @@ export default function UsersPage() {
                 </div>
               )}
 
+              {/* Require 2FA Toggle */}
+              <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div>
+                  <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-blue-600" />
+                    Require Two-Factor Authentication (2FA)
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {form.mfaRequired
+                      ? "User must verify with an Authenticator app on every sign-in (setup forced on next login if not configured)."
+                      : "Optional: user may still enable 2FA from their profile menu."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, mfaRequired: !form.mfaRequired })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    form.mfaRequired ? "bg-blue-600" : "bg-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                      form.mfaRequired ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+
               {/* Status Switch (Edit Mode Only) */}
               {editingUser && (
                 <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-slate-50/70">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">Status Akun Pengguna</p>
+                    <p className="text-xs font-bold text-slate-800">User Account Status</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {form.isActive
-                        ? "Akun aktif dan diizinkan login ke aplikasi"
-                        : "Akun dinonaktifkan (akses login diblokir)"}
+                        ? "Account is active and permitted to log in"
+                        : "Account is deactivated (login access blocked)"}
                     </p>
                   </div>
                   <button
@@ -943,7 +1029,7 @@ export default function UsersPage() {
                 onClick={() => setShowModal(false)}
                 disabled={saving}
               >
-                Batal
+                Cancel
               </Button>
               <Button
                 type="button"
@@ -954,10 +1040,10 @@ export default function UsersPage() {
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin mr-1.5" />}
                 {saving
-                  ? "Menyimpan..."
+                  ? "Saving..."
                   : editingUser
-                  ? "Simpan Perubahan"
-                  : "Buat Akun Pengguna"}
+                  ? "Save Changes"
+                  : "Create User Account"}
               </Button>
             </div>
           </div>
@@ -973,20 +1059,20 @@ export default function UsersPage() {
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div className="flex-1">
-                <h3 className="text-base font-bold text-slate-900">Hapus Akun Pengguna?</h3>
+                <h3 className="text-base font-bold text-slate-900">Delete User Account?</h3>
                 <p className="mt-1 text-sm text-slate-600 leading-relaxed">
-                  Anda akan menghapus akun{" "}
+                  You are about to delete account{" "}
                   <strong className="text-slate-900 font-mono">@{deleteConfirm.username}</strong> (
-                  {deleteConfirm.name}) dengan role{" "}
+                  {deleteConfirm.name}) with role{" "}
                   <strong className="text-slate-800">{deleteConfirm.role}</strong>.
                 </p>
               </div>
             </div>
 
             <div className="rounded-xl bg-amber-50 p-3.5 text-xs text-amber-800 border border-amber-200/80 leading-relaxed">
-              <strong>Perhatian:</strong> Penghapusan akun bersifat permanen. Jika akun ini pernah
-              melakukan transaksi atau tercatat pada audit log sistem, disarankan untuk{" "}
-              <strong>menonaktifkan akun</strong> saja agar riwayat sistem tetap terjaga.
+              <strong>Warning:</strong> Account deletion is permanent. If this account has performed
+              transactions or appears in the system audit log, we recommend{" "}
+              <strong>deactivating the account</strong> instead to preserve system history.
             </div>
 
             {deleteError && (
@@ -1002,7 +1088,7 @@ export default function UsersPage() {
                 disabled={deleting}
                 onClick={() => setDeleteConfirm(null)}
               >
-                Batal
+                Cancel
               </Button>
               <button
                 type="button"
@@ -1011,7 +1097,54 @@ export default function UsersPage() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 shadow-sm transition-colors disabled:opacity-50"
               >
                 {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {deleting ? "Menghapus..." : "Ya, Hapus Akun"}
+                {deleting ? "Deleting..." : "Yes, Delete Account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset 2FA Confirmation Modal */}
+      {resetMfaTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <KeyRound className="w-6 h-6" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-slate-900">Reset Two-Factor Authentication?</h3>
+                <p className="mt-1 text-sm text-slate-600 leading-relaxed">
+                  You are resetting 2FA for{" "}
+                  <strong className="text-slate-900 font-mono">@{resetMfaTarget.username}</strong> ({resetMfaTarget.name}).
+                  Their existing authenticator secret and recovery codes will be cleared.
+                </p>
+              </div>
+            </div>
+
+            {resetMfaError && (
+              <div className="rounded-xl bg-rose-50 p-3.5 text-xs text-rose-700 border border-rose-200 font-medium">
+                {resetMfaError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={resettingMfa}
+                onClick={() => setResetMfaTarget(null)}
+              >
+                Cancel
+              </Button>
+              <button
+                type="button"
+                disabled={resettingMfa}
+                onClick={() => handleResetMfa(resetMfaTarget)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 shadow-sm transition-colors disabled:opacity-50"
+              >
+                {resettingMfa && <Loader2 className="w-4 h-4 animate-spin" />}
+                {resettingMfa ? "Resetting..." : "Yes, Reset 2FA"}
               </button>
             </div>
           </div>

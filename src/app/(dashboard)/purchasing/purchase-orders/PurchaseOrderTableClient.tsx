@@ -41,15 +41,15 @@ import {
 
 export const PO_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
-  SENT: "Dikirim ke Supplier",
-  WAITING_DELIVERY: "Menunggu Pengiriman",
-  PARTIALLY_DELIVERED: "Terkirim Sebagian",
-  WAITING_RECEIVING: "Menunggu Penerimaan",
-  PARTIALLY_RECEIVED: "Diterima Sebagian",
-  RECEIVED: "Diterima Penuh",
+  SENT: "Sent to Supplier",
+  WAITING_DELIVERY: "Waiting Delivery",
+  PARTIALLY_DELIVERED: "Partially Delivered",
+  WAITING_RECEIVING: "Waiting Receiving",
+  PARTIALLY_RECEIVED: "Partially Received",
+  RECEIVED: "Fully Received",
   CLOSED: "Closed",
-  REVISED: "Direvisi",
-  CANCELLED: "Dibatalkan (Cancelled)",
+  REVISED: "Revised",
+  CANCELLED: "Cancelled",
 };
 
 function formatDateOnly(d: Date | string | null | undefined): string {
@@ -189,7 +189,7 @@ export default function PurchaseOrderTableClient({
       const notif = customEvent.detail;
       if (notif) {
         setIncomingUpdateText(
-          notif.title || (userApprovalLevel === 1 || userApprovalLevel === 2 ? "New PO data available" : "Ada data PO baru yang masuk")
+          notif.title || "New PO data available"
         );
       }
     }
@@ -259,19 +259,6 @@ export default function PurchaseOrderTableClient({
 
   const isApprover = userApprovalLevel === 1 || userApprovalLevel === 2;
   const isL2 = userApprovalLevel === 2;
-  const isEnglish = isApprover;
-
-  const EN_STATUS_MAP: Record<string, string> = {
-    DRAFT: "Draft",
-    SENT: "Sent to Supplier",
-    WAITING_DELIVERY: "Waiting Delivery",
-    PARTIALLY_DELIVERED: "Partially Delivered",
-    WAITING_RECEIVING: "Waiting Receiving",
-    PARTIALLY_RECEIVED: "Partially Received",
-    RECEIVED: "Received",
-    CLOSED: "Closed",
-    CANCELLED: "Cancelled",
-  };
 
   // PO yang eligible untuk approval (Approver L1/L2) ATAU untuk kirim bulk ke supplier (Staff Purchasing: sudah TTD & status DRAFT/REVISED)
   const eligiblePOs = useMemo(() => {
@@ -334,7 +321,7 @@ export default function PurchaseOrderTableClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || (isEnglish ? "Failed to approve Purchase Orders." : "Gagal menyetujui PO"));
+        alert(data.error || "Failed to approve Purchase Orders.");
         return;
       }
 
@@ -354,14 +341,11 @@ export default function PurchaseOrderTableClient({
       setSelectedPoIds(new Set());
       setBatchApproveModalOpen(false);
       setSuccessToast(
-        data.message ||
-        (isEnglish
-          ? `Successfully approved ${approvedSet.size} Purchase Orders.`
-          : `Berhasil menyetujui ${approvedSet.size} Purchase Order.`)
+        data.message || `Successfully approved ${approvedSet.size} Purchase Order${approvedSet.size === 1 ? "" : "s"}.`
       );
       router.refresh();
     } catch (err: any) {
-      alert(err.message || (isEnglish ? "An error occurred while approving." : "Terjadi kesalahan saat memproses persetujuan PO."));
+      alert(err.message || "An error occurred while approving Purchase Orders.");
     } finally {
       setIsBatchApproving(false);
     }
@@ -399,8 +383,8 @@ export default function PurchaseOrderTableClient({
       const { supplierId, supplierName, supplierEmail, contactPerson, pos } = entry;
       const isSingle = pos.length === 1;
       const subject = isSingle
-        ? `[PRMS] Purchase Order Resmi: ${pos[0].poNumber} - PT SRI`
-        : `[PRMS] Pengiriman Purchase Order (${pos.length} PO): ${pos.map((p) => p.poNumber).join(", ")} - PT SRI`;
+        ? `[VELTO] Official Purchase Order: ${pos[0].poNumber} - PT SRI`
+        : `[VELTO] Purchase Order Dispatch (${pos.length} POs): ${pos.map((p) => p.poNumber).join(", ")} - PT SRI`;
 
       const poSummaries = pos
         .map((po, idx) => {
@@ -408,20 +392,20 @@ export default function PurchaseOrderTableClient({
             .slice(0, 8)
             .map((d, dIdx) => `   ${dIdx + 1}. ${d.item?.name || "Item"} — ${d.qty} ${d.item?.unit || "kg"}`)
             .join("\n");
-          const moreItems = po.details.length > 8 ? `\n   ...dan ${po.details.length - 8} item lainnya.` : "";
-          return `PO #${idx + 1}: ${po.poNumber}\nTanggal: ${formatDateOnly(po.poDate)}\nItem Pesanan:\n${itemsText}${moreItems}`;
+          const moreItems = po.details.length > 8 ? `\n   ...and ${po.details.length - 8} more items.` : "";
+          return `PO #${idx + 1}: ${po.poNumber}\nDate: ${formatDateOnly(po.poDate)}\nOrdered Items:\n${itemsText}${moreItems}`;
         })
         .join("\n\n");
 
       const linkSection = pos
         .map(
           (po) =>
-            `• PO ${po.poNumber}:\n  - Tautan Cetak / Arsip PDF: ${origin}/purchasing/purchase-orders/${po.id}/print\n  - Tautan Portal Supplier: ${origin}/supplier/purchase-orders/${po.id}`
+            `• PO ${po.poNumber}:\n  - Print / PDF Archive Link: ${origin}/purchasing/purchase-orders/${po.id}/print\n  - Supplier Portal Link: ${origin}/supplier/purchase-orders/${po.id}`
         )
         .join("\n\n");
 
-      const contactLine = contactPerson ? `Up: ${contactPerson}\n` : "";
-      const body = `Kepada Yth.\n${supplierName}\n${contactLine}Dengan hormat,\n\nBersama ini kami kirimkan Purchase Order (PO) resmi berikut yang telah disetujui untuk dapat segera diproses:\n\n${poSummaries}\n\n========================================\n📄 TAUTAN ARSIP PDF & AKSES PORTAL:\n========================================\n${linkSection}\n\nMohon untuk meninjau pesanan di atas, melakukan konfirmasi, serta menjadwalkan pengiriman melalui Portal Supplier PRMS. Dokumen PDF bertanda tangan digital resmi dapat diunduh melalui tautan masing-masing di atas sebagai arsip.\n\nTerima kasih atas kerja samanya.\n\nHormat kami,\nDepartemen Purchasing\nPT Sakae Riken Indonesia`;
+      const contactLine = contactPerson ? `Attn: ${contactPerson}\n` : "";
+      const body = `Dear ${supplierName},\n${contactLine}\nPlease find enclosed the following approved official Purchase Order(s) for processing:\n\n${poSummaries}\n\n========================================\n📄 PDF ARCHIVE & SUPPLIER PORTAL LINKS:\n========================================\n${linkSection}\n\nPlease review the order(s) above, confirm acceptance, and schedule delivery via the VELTO Supplier Portal. The digitally signed official PDF document can be downloaded using the archive links above.\n\nThank you for your cooperation.\n\nBest regards,\nPurchasing Department\nPT Sakae Riken Indonesia`;
 
       const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
         supplierEmail
@@ -460,7 +444,7 @@ export default function PurchaseOrderTableClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Gagal mengirim Purchase Order ke supplier.");
+        alert(data.error || "Failed to send Purchase Orders to supplier.");
         return;
       }
 
@@ -489,11 +473,11 @@ export default function PurchaseOrderTableClient({
       setSentEmailBatches(emailBatches);
 
       setSuccessToast(
-        data.message || `Berhasil mengirim ${sentSet.size} Purchase Order ke supplier.`
+        data.message || `Successfully sent ${sentSet.size} Purchase Order${sentSet.size === 1 ? "" : "s"} to supplier.`
       );
       router.refresh();
     } catch (err: any) {
-      alert(err.message || "Terjadi kesalahan saat mengirim PO.");
+      alert(err.message || "An error occurred while sending POs.");
     } finally {
       setIsBatchSending(false);
     }
@@ -509,7 +493,7 @@ export default function PurchaseOrderTableClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setDeleteError(data.error || "Gagal menghapus Purchase Order");
+        setDeleteError(data.error || "Failed to delete Purchase Order");
         setDeleting(false);
         return;
       }
@@ -518,7 +502,7 @@ export default function PurchaseOrderTableClient({
       setDeleteTarget(null);
       router.refresh();
     } catch (err: any) {
-      setDeleteError(err?.message || "Terjadi kesalahan saat menghubungi server");
+      setDeleteError(err?.message || "Failed to connect to the server");
     } finally {
       setDeleting(false);
     }
@@ -564,37 +548,37 @@ export default function PurchaseOrderTableClient({
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs">
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
           <span>
-            {isEnglish ? "Showing " : "Menampilkan "}
+            Showing{" "}
             <strong className="text-slate-800 font-semibold">
               {totalCount === 0 ? 0 : (currentPage - 1) * currentLimit + 1} -{" "}
               {Math.min(currentPage * currentLimit, totalCount)}
             </strong>{" "}
-            {isEnglish ? "of " : "dari "}
+            of{" "}
             <strong className="text-slate-900 font-bold">
-              {totalCount.toLocaleString(isEnglish ? "en-US" : "id-ID")}
+              {totalCount.toLocaleString("id-ID")}
             </strong>{" "}
-            {isEnglish ? "Purchase Orders" : "Purchase Order"}
+            Purchase Orders
           </span>
 
           <div className="flex items-center gap-1.5 pl-3 border-l border-slate-200">
-            <span className="text-[11px] text-slate-400">{isEnglish ? "Show:" : "Tampilkan:"}</span>
+            <span className="text-[11px] text-slate-400">Show:</span>
             <select
               value={currentLimit}
               disabled={isPending}
               onChange={(e) => handleLimitChange(Number(e.target.value))}
               className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
-              <option value={10}>10 {isEnglish ? "/ page" : "/ hal"}</option>
-              <option value={25}>25 {isEnglish ? "/ page" : "/ hal"}</option>
-              <option value={50}>50 {isEnglish ? "/ page" : "/ hal"}</option>
-              <option value={100}>100 {isEnglish ? "/ page" : "/ hal"}</option>
+              <option value={10}>10 / page</option>
+              <option value={25}>25 / page</option>
+              <option value={50}>50 / page</option>
+              <option value={100}>100 / page</option>
             </select>
           </div>
 
           {isPending && (
             <span className="flex items-center gap-1.5 text-blue-600 font-medium animate-pulse pl-2 border-l border-slate-200">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>{isEnglish ? "Loading..." : "Memuat..."}</span>
+              <span>Loading...</span>
             </span>
           )}
         </div>
@@ -607,7 +591,7 @@ export default function PurchaseOrderTableClient({
             onClick={() => handlePageChange(currentPage - 1)}
             className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs cursor-pointer"
           >
-            {isEnglish ? "‹ Previous" : "‹ Sebelumnya"}
+            ‹ Previous
           </button>
 
           {pages.map((p, idx) => {
@@ -641,7 +625,7 @@ export default function PurchaseOrderTableClient({
             onClick={() => handlePageChange(currentPage + 1)}
             className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs cursor-pointer"
           >
-            {isEnglish ? "Next ›" : "Berikutnya ›"}
+            Next ›
           </button>
         </div>
       </div>
@@ -792,7 +776,7 @@ export default function PurchaseOrderTableClient({
             <div className="text-xs sm:text-sm font-semibold text-slate-800">
               <span>{incomingUpdateText}. </span>
               <span className="text-slate-500 font-normal hidden sm:inline">
-                {isEnglish ? "Click refresh when you are ready to update the table." : "Klik perbarui saat Anda siap memuat data terbaru."}
+                Click refresh when you are ready to update the table.
               </span>
             </div>
           </div>
@@ -808,12 +792,12 @@ export default function PurchaseOrderTableClient({
               className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-              <span>{isEnglish ? "Refresh Table" : "Perbarui Tabel"}</span>
+              <span>Refresh Table</span>
             </button>
             <button
               onClick={() => setIncomingUpdateText(null)}
               className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
-              title="Tutup banner"
+              title="Dismiss banner"
             >
               <X className="w-4 h-4" />
             </button>
@@ -826,39 +810,39 @@ export default function PurchaseOrderTableClient({
         {[
           {
             key: "ALL",
-            label: isEnglish ? "Total Purchase Orders" : "Total Purchase Order",
+            label: "Total Purchase Orders",
             value: kpis.total,
             icon: FileText,
             color: "text-indigo-600 bg-indigo-50 border-indigo-100",
             activeRing: "ring-2 ring-indigo-500/30 border-indigo-300",
-            sub: isEnglish ? "All registered POs" : "Seluruh PO terdaftar",
+            sub: "All registered POs",
           },
           {
             key: "WAITING_GROUP",
-            label: isEnglish ? "Awaiting Delivery" : "Menunggu Pengiriman",
+            label: "Awaiting Delivery",
             value: kpis.waiting,
             icon: Clock,
             color: "text-amber-600 bg-amber-50 border-amber-100",
             activeRing: "ring-2 ring-amber-500/30 border-amber-300",
-            sub: isEnglish ? "Awaiting supplier fulfillment" : "Menunggu respon supplier",
+            sub: "Awaiting supplier fulfillment",
           },
           {
             key: "PROGRESS_GROUP",
-            label: isEnglish ? "In Progress" : "Proses Penerimaan",
+            label: "In Progress",
             value: kpis.inProgress,
             icon: Truck,
             color: "text-blue-600 bg-blue-50 border-blue-100",
             activeRing: "ring-2 ring-blue-500/30 border-blue-300",
-            sub: isEnglish ? "Shipped / partially received" : "Terkirim / diterima sebagian",
+            sub: "Shipped / partially received",
           },
           {
             key: "COMPLETED_GROUP",
-            label: isEnglish ? "Closed" : "Closed",
+            label: "Closed",
             value: kpis.completed,
             icon: CheckCircle2,
             color: "text-emerald-600 bg-emerald-50 border-emerald-100",
             activeRing: "ring-2 ring-emerald-500/30 border-emerald-300",
-            sub: isEnglish ? "Completed deliveries" : "Penerimaan tuntas",
+            sub: "Completed deliveries",
           },
         ].map((k) => {
           const isSelected =
@@ -878,7 +862,7 @@ export default function PurchaseOrderTableClient({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium mb-1">{k.label}</p>
-                  <p className="text-2xl font-bold text-slate-900">{k.value.toLocaleString(isEnglish ? "en-US" : "id-ID")}</p>
+                  <p className="text-2xl font-bold text-slate-900">{k.value.toLocaleString("id-ID")}</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">{k.sub}</p>
                 </div>
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${k.color}`}>
@@ -897,11 +881,11 @@ export default function PurchaseOrderTableClient({
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900">
-                {isEnglish ? "Purchase Orders Data View" : "Tampilan Data Purchase Order"}
+                Purchase Orders Data View
               </h2>
               <span className="text-xs text-slate-400">·</span>
               <span className="text-xs text-slate-500">
-                {isEnglish ? "Choose PO summary or detailed item progress view" : "Pilih mode ringkasan atau detail rincian barang"}
+                Choose PO summary or detailed item progress view
               </span>
             </div>
           </div>
@@ -917,14 +901,14 @@ export default function PurchaseOrderTableClient({
                 }`}
             >
               <LayoutList className="w-4 h-4" />
-              <span>{isEnglish ? "PO Summary" : "Ringkasan PO"}</span>
+              <span>PO Summary</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${mainView === "summary"
                   ? "bg-blue-100 text-blue-800"
                   : "bg-slate-200/80 text-slate-600"
                   }`}
               >
-                {totalCount.toLocaleString(isEnglish ? "en-US" : "id-ID")}
+                {totalCount.toLocaleString("id-ID")}
               </span>
             </button>
 
@@ -937,14 +921,14 @@ export default function PurchaseOrderTableClient({
                 }`}
             >
               <PackageCheck className="w-4 h-4" />
-              <span>{isEnglish ? "PO Details & Progress" : "Detail PO & Progres"}</span>
+              <span>PO Details & Progress</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${mainView === "detailed"
                   ? "bg-blue-100 text-blue-800"
                   : "bg-slate-200/80 text-slate-600"
                   }`}
               >
-                {aggregatedStats.totalItemsCount} {isEnglish ? "Items (this page)" : "Barang (hal ini)"}
+                {aggregatedStats.totalItemsCount} Items (this page)
               </span>
             </button>
           </div>
@@ -955,7 +939,7 @@ export default function PurchaseOrderTableClient({
           <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/80 mb-3">
             <span className="text-xs font-bold text-slate-700 px-2 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-amber-600" />
-              {isEnglish ? "Purchasing Manager Approval:" : "Filter Approval Manager:"}
+              Purchasing Manager Approval:
             </span>
             <button
               type="button"
@@ -968,7 +952,7 @@ export default function PurchaseOrderTableClient({
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60"
                 }`}
             >
-              {isEnglish ? `Pending Approval (${countPendingL1})` : `Belum Di-TTD (${countPendingL1})`}
+              Pending Approval ({countPendingL1})
             </button>
             <button
               type="button"
@@ -981,7 +965,7 @@ export default function PurchaseOrderTableClient({
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60"
                 }`}
             >
-              {isEnglish ? `Approved (${countApprovedL1})` : `Sudah Di-TTD (${countApprovedL1})`}
+              Approved ({countApprovedL1})
             </button>
             <button
               type="button"
@@ -994,7 +978,7 @@ export default function PurchaseOrderTableClient({
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60"
                 }`}
             >
-              {isEnglish ? `All Purchase Orders (${kpis.total.toLocaleString("en-US")})` : `Semua PO (${kpis.total.toLocaleString("id-ID")})`}
+              All Purchase Orders ({kpis.total.toLocaleString("id-ID")})
             </button>
           </div>
         )}
@@ -1043,7 +1027,7 @@ export default function PurchaseOrderTableClient({
                 : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/60"
                 }`}
             >
-              All Verified POs ({kpis.total.toLocaleString("en-US")})
+              All Verified POs ({kpis.total.toLocaleString("id-ID")})
             </button>
           </div>
         )}
@@ -1054,7 +1038,7 @@ export default function PurchaseOrderTableClient({
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder={isEnglish ? "Search PO Number, Supplier, item name (e.g. T-2609), Warehouse..." : "Cari No. PO, Supplier, nama item (cth: T-2609), Gudang..."}
+              placeholder="Search PO Number, Supplier, item name (e.g. T-2609), Warehouse..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               onKeyDown={(e) => {
@@ -1086,20 +1070,20 @@ export default function PurchaseOrderTableClient({
               onChange={(e) => updateQueryParams({ status: e.target.value, page: 1 })}
               className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 text-slate-700 font-medium shadow-xs cursor-pointer"
             >
-              <option value="ALL">{isEnglish ? `All Status (${kpis.total.toLocaleString("en-US")})` : `Semua Status (${kpis.total.toLocaleString("id-ID")})`}</option>
-              <option value="WAITING_GROUP">{isEnglish ? `Awaiting Delivery (${kpis.waiting.toLocaleString("en-US")})` : `Menunggu Pengiriman (${kpis.waiting.toLocaleString("id-ID")})`}</option>
-              <option value="PROGRESS_GROUP">{isEnglish ? `In Progress (${kpis.inProgress.toLocaleString("en-US")})` : `Proses Penerimaan (${kpis.inProgress.toLocaleString("id-ID")})`}</option>
-              <option value="COMPLETED_GROUP">{isEnglish ? `Closed (${kpis.completed.toLocaleString("en-US")})` : `Closed (${kpis.completed.toLocaleString("id-ID")})`}</option>
+              <option value="ALL">{`All Status (${kpis.total.toLocaleString("id-ID")})`}</option>
+              <option value="WAITING_GROUP">{`Awaiting Delivery (${kpis.waiting.toLocaleString("id-ID")})`}</option>
+              <option value="PROGRESS_GROUP">{`In Progress (${kpis.inProgress.toLocaleString("id-ID")})`}</option>
+              <option value="COMPLETED_GROUP">{`Closed (${kpis.completed.toLocaleString("id-ID")})`}</option>
               <option disabled>──────────</option>
               <option value="DRAFT">Draft</option>
-              <option value="SENT">{isEnglish ? "Sent (Sent to Supplier)" : "Sent (Dikirim ke Supplier)"}</option>
+              <option value="SENT">Sent to Supplier</option>
               <option value="WAITING_DELIVERY">Waiting Delivery</option>
               <option value="PARTIALLY_DELIVERED">Partially Delivered</option>
               <option value="WAITING_RECEIVING">Waiting Receiving</option>
               <option value="PARTIALLY_RECEIVED">Partially Received</option>
-              <option value="RECEIVED">{isEnglish ? "Received (Fully Received)" : "Received (Diterima Penuh)"}</option>
+              <option value="RECEIVED">Fully Received</option>
               <option value="CLOSED">Closed</option>
-              <option value="CANCELLED">{isEnglish ? "Cancelled" : "Dibatalkan (Cancelled)"}</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
             {(activeFilters.search || activeFilters.status !== "ALL" || (userApprovalLevel > 0 && activeFilters.tab !== "ALL")) && (
               <button
@@ -1127,7 +1111,7 @@ export default function PurchaseOrderTableClient({
           <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/60 -mx-4 -mb-4 p-4 rounded-b-2xl">
             {/* Sub-view switcher */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">{isEnglish ? "View Mode:" : "Mode Tampilan:"}</span>
+              <span className="text-xs font-medium text-slate-500">View Mode:</span>
               <div className="flex items-center bg-white p-1 rounded-lg border border-slate-200 shadow-2xs">
                 <button
                   type="button"
@@ -1138,7 +1122,7 @@ export default function PurchaseOrderTableClient({
                     }`}
                 >
                   <Boxes className="w-3.5 h-3.5" />
-                  {isEnglish ? "By PO Cards" : "Per PO (Panel Barang)"}
+                  By PO Cards
                 </button>
                 <button
                   type="button"
@@ -1149,7 +1133,7 @@ export default function PurchaseOrderTableClient({
                     }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  {isEnglish ? `All Items Flat List (${allFlatItems.length} Rows)` : `Rekap Seluruh Item (${allFlatItems.length} Baris)`}
+                  {`All Items Flat List (${allFlatItems.length} Rows)`}
                 </button>
               </div>
 
@@ -1160,7 +1144,7 @@ export default function PurchaseOrderTableClient({
                     onClick={expandAllCards}
                     className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 hover:bg-blue-50 rounded transition-colors cursor-pointer"
                   >
-                    {isEnglish ? "Expand All" : "Buka Semua"}
+                    Expand All
                   </button>
                   <span className="text-slate-300">|</span>
                   <button
@@ -1168,7 +1152,7 @@ export default function PurchaseOrderTableClient({
                     onClick={collapseAllCards}
                     className="text-xs text-slate-500 hover:text-slate-800 font-medium px-2 py-1 hover:bg-slate-100 rounded transition-colors cursor-pointer"
                   >
-                    {isEnglish ? "Collapse All" : "Tutup Semua"}
+                    Collapse All
                   </button>
                 </div>
               )}
@@ -1177,19 +1161,19 @@ export default function PurchaseOrderTableClient({
             {/* Quick KPI stats chips */}
             <div className="flex items-center gap-2 flex-wrap text-xs">
               <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200/80 rounded-lg text-slate-700">
-                <span className="text-slate-400">{isEnglish ? "Total Ordered:" : "Total Dipesan:"}</span>
-                <strong className="font-semibold">{aggregatedStats.totalQtyAll.toLocaleString(isEnglish ? "en-US" : "id-ID")}</strong>
+                <span className="text-slate-400">Total Ordered:</span>
+                <strong className="font-semibold">{aggregatedStats.totalQtyAll.toLocaleString("id-ID")}</strong>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-200/80 rounded-lg text-emerald-800">
-                <span className="text-emerald-600">{isEnglish ? "Received:" : "Diterima:"}</span>
-                <strong className="font-bold">{aggregatedStats.totalReceivedAll.toLocaleString(isEnglish ? "en-US" : "id-ID")}</strong>
+                <span className="text-emerald-600">Received:</span>
+                <strong className="font-bold">{aggregatedStats.totalReceivedAll.toLocaleString("id-ID")}</strong>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200/80 rounded-lg text-amber-900">
-                <span className="text-amber-600">{isEnglish ? "Outstanding:" : "Sisa Fisik:"}</span>
-                <strong className="font-bold">{aggregatedStats.totalOutstandingAll.toLocaleString(isEnglish ? "en-US" : "id-ID")}</strong>
+                <span className="text-amber-600">Outstanding:</span>
+                <strong className="font-bold">{aggregatedStats.totalOutstandingAll.toLocaleString("id-ID")}</strong>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 border border-blue-200/80 rounded-lg text-blue-800">
-                <span className="text-blue-600">{isEnglish ? "Fulfillment:" : "Realisasi:"}</span>
+                <span className="text-blue-600">Fulfillment:</span>
                 <strong className="font-bold">{aggregatedStats.overallPercentage}%</strong>
               </div>
             </div>
@@ -1218,19 +1202,13 @@ export default function PurchaseOrderTableClient({
                       title={
                         eligiblePOs.length === 0
                           ? isApprover
-                            ? isEnglish
-                              ? "No pending POs awaiting approval on this page"
-                              : "Tidak ada PO yang belum di-TTD di halaman ini"
-                            : "Tidak ada PO yang sudah di-TTD untuk dikirim di halaman ini"
+                            ? "No pending POs awaiting approval on this page"
+                            : "No signed POs ready to send on this page"
                           : isAllEligibleSelected
-                            ? isEnglish
-                              ? "Deselect all"
-                              : "Batalkan pilihan semua"
+                            ? "Deselect all"
                             : isApprover
-                              ? isEnglish
-                                ? "Select all pending POs on this page"
-                                : "Pilih semua PO yang belum di-TTD di halaman ini"
-                              : "Pilih semua PO yang siap dikirim di halaman ini"
+                              ? "Select all pending POs on this page"
+                              : "Select all POs ready to send on this page"
                       }
                       className={`w-4 h-4 rounded border-slate-300 cursor-pointer disabled:opacity-30 ${isL2 ? "text-emerald-600 focus:ring-emerald-500" : "text-blue-600 focus:ring-blue-500"
                         }`}
@@ -1241,7 +1219,7 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
-                      {isEnglish ? "PO Number" : "No. PO"} {renderSortIcon("poNumber")}
+                      PO Number {renderSortIcon("poNumber")}
                     </div>
                   </th>
                   <th
@@ -1249,7 +1227,7 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
-                      {isEnglish ? "Supplier" : "Supplier"} {renderSortIcon("supplier")}
+                      Supplier {renderSortIcon("supplier")}
                     </div>
                   </th>
                   <th
@@ -1257,7 +1235,7 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
-                      {isEnglish ? "Destination Warehouse" : "Gudang Tujuan"} {renderSortIcon("warehouse")}
+                      Destination Warehouse {renderSortIcon("warehouse")}
                     </div>
                   </th>
                   <th
@@ -1265,7 +1243,7 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
-                      {isEnglish ? "PO Date" : "Tanggal PO"} {renderSortIcon("poDate")}
+                      PO Date {renderSortIcon("poDate")}
                     </div>
                   </th>
                   <th
@@ -1273,7 +1251,7 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center gap-1.5">
-                      {isEnglish ? "Item Progress" : "Progres Fisik"} {renderSortIcon("progress")}
+                      Item Progress {renderSortIcon("progress")}
                     </div>
                   </th>
                   <th
@@ -1281,10 +1259,10 @@ export default function PurchaseOrderTableClient({
                     className="px-4 py-3.5 cursor-pointer hover:bg-slate-100/60 transition-colors whitespace-nowrap text-center"
                   >
                     <div className="flex items-center justify-center gap-1.5">
-                      {isEnglish ? "Status" : "Status PO"} {renderSortIcon("status")}
+                      Status {renderSortIcon("status")}
                     </div>
                   </th>
-                  <th className="px-4 py-3.5 text-right whitespace-nowrap">{isEnglish ? "Action" : "Aksi"}</th>
+                  <th className="px-4 py-3.5 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1312,11 +1290,11 @@ export default function PurchaseOrderTableClient({
                                     type="checkbox"
                                     checked={selectedPoIds.has(po.id)}
                                     onChange={() => toggleSelectPo(po.id)}
-                                    aria-label={isEnglish ? `Select PO ${po.poNumber}` : `Pilih PO ${po.poNumber}`}
+                                    aria-label={`Select PO ${po.poNumber}`}
                                     className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
                                   />
                                 ) : po.approvedById ? (
-                                  <span title={isEnglish ? "Approved by Purchasing Manager (L1)" : "Sudah disetujui Manager (L1)"}>
+                                  <span title="Approved by Purchasing Manager (L1)">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                                   </span>
                                 ) : (
@@ -1354,20 +1332,20 @@ export default function PurchaseOrderTableClient({
                                   type="checkbox"
                                   checked={selectedPoIds.has(po.id)}
                                   onChange={() => toggleSelectPo(po.id)}
-                                  aria-label={`Pilih PO ${po.poNumber} untuk kirim`}
-                                  title="Pilih untuk kirim ke supplier"
+                                  aria-label={`Select PO ${po.poNumber} to send`}
+                                  title="Select to send to supplier"
                                   className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
                                 />
                               ) : ["WAITING_DELIVERY", "SENT", "PARTIALLY_DELIVERED", "WAITING_RECEIVING", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED"].includes(po.status) ? (
-                                <span title="Sudah dikirim ke supplier">
+                                <span title="Sent to supplier">
                                   <CheckCircle2 className="w-4 h-4 text-blue-500" />
                                 </span>
                               ) : !isSigned && po.status !== "CANCELLED" ? (
                                 <span
                                   className="px-1 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap"
-                                  title="Menunggu TTD sebelum dapat dikirim"
+                                  title="Awaiting signature before sending"
                                 >
-                                  Belum TTD
+                                  Unsigned
                                 </span>
                               ) : (
                                 <span className="text-slate-300 text-xs font-mono">-</span>
@@ -1417,7 +1395,7 @@ export default function PurchaseOrderTableClient({
                           <div className="px-4 py-3.5 whitespace-nowrap min-w-[150px]">
                             <div className="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium">
                               <WarehouseIcon className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                              {po.warehouse?.name ?? "Pusat"}
+                              {po.warehouse?.name ?? "Central"}
                             </div>
                           </div>
 
@@ -1434,9 +1412,9 @@ export default function PurchaseOrderTableClient({
                             <div className="space-y-1.5">
                               <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-800">
-                                  {receivedQty.toLocaleString(isEnglish ? "en-US" : "id-ID")}{" "}
+                                  {receivedQty.toLocaleString("id-ID")}{" "}
                                   <span className="font-normal text-slate-400">
-                                    / {totalQty.toLocaleString(isEnglish ? "en-US" : "id-ID")}
+                                    / {totalQty.toLocaleString("id-ID")}
                                   </span>
                                 </span>
                                 <span
@@ -1467,11 +1445,11 @@ export default function PurchaseOrderTableClient({
                           {/* Status PO */}
                           <div className="px-4 py-3.5 text-center whitespace-nowrap min-w-[140px]">
                             <Badge color={statusColor(po.status)}>
-                              {isEnglish ? (EN_STATUS_MAP[po.status] || po.status) : (PO_STATUS_LABEL[po.status] || po.status)}
+                              {PO_STATUS_LABEL[po.status] || po.status}
                             </Badge>
                           </div>
 
-                          {/* Aksi */}
+                          {/* Action */}
                           <div className="px-4 py-3.5 text-right whitespace-nowrap min-w-[130px]">
                             <div className="flex items-center justify-end gap-1.5">
                               {userApprovalLevel === 0 && ["DRAFT", "CANCELLED"].includes(po.status) && (
@@ -1482,16 +1460,16 @@ export default function PurchaseOrderTableClient({
                                     setDeleteTarget(po);
                                   }}
                                   className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                  title={po.status === "CANCELLED" ? "Hapus PO yang Dibatalkan" : "Hapus PO (Draft)"}
+                                  title={po.status === "CANCELLED" ? "Delete Cancelled PO" : "Delete Draft PO"}
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               )}
                               <Link
-                                href={`/purchasing/purchase-orders/${po.id}/print`}
+                                href={`/purchasing/purchase-orders/${po.id}/print?auto=true`}
                                 target="_blank"
                                 className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                                title={isEnglish ? "Print / Save PDF" : "Cetak / Simpan PDF"}
+                                title="Print / Save PDF"
                               >
                                 <Printer className="w-4 h-4" />
                               </Link>
@@ -1499,7 +1477,7 @@ export default function PurchaseOrderTableClient({
                                 href={`/purchasing/purchase-orders/${po.id}`}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
                               >
-                                {isEnglish ? "Details" : "Detail"} <ArrowRight className="w-3 h-3" />
+                                Details <ArrowRight className="w-3 h-3" />
                               </Link>
                             </div>
                           </div>
@@ -1514,7 +1492,7 @@ export default function PurchaseOrderTableClient({
 
           {sortedPOs.length === 0 && (
             <div className="py-12 px-4 text-center">
-              <EmptyState message="Tidak ada Purchase Order yang sesuai dengan pencarian atau filter yang dipilih." />
+              <EmptyState message="No Purchase Orders match the selected search or filter." />
               {(activeFilters.search || activeFilters.status !== "ALL" || (userApprovalLevel > 0 && activeFilters.tab !== "ALL")) && (
                 <button
                   type="button"
@@ -1530,7 +1508,7 @@ export default function PurchaseOrderTableClient({
                   }}
                   className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
                 >
-                  Tampilkan Semua Purchase Order
+                  Show All Purchase Orders
                 </button>
               )}
             </div>
@@ -1538,21 +1516,21 @@ export default function PurchaseOrderTableClient({
 
           <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium">
             <span>
-              Halaman <strong className="text-slate-800 font-bold">{currentPage}</strong> dari{" "}
+              Page <strong className="text-slate-800 font-bold">{currentPage}</strong> of{" "}
               <strong className="text-slate-800 font-bold">{totalPages}</strong> (
-              <strong className="text-slate-800">{sortedPOs.length}</strong> PO di halaman ini)
+              <strong className="text-slate-800">{sortedPOs.length}</strong> POs on this page)
             </span>
             <div className="flex items-center gap-2">
               {activeFilters.tab !== "ALL" && (
                 <span className="text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-200 text-[11px] font-semibold">
                   Filter: {
                     activeFilters.tab === "PENDING_L1"
-                      ? "Belum Di-TTD Manager"
+                      ? "Pending Manager Approval"
                       : activeFilters.tab === "APPROVED_L1"
-                        ? "Sudah Di-TTD Manager"
+                        ? "Approved by Manager"
                         : activeFilters.tab === "PENDING_L2"
-                          ? "Menunggu TTD Presdir"
-                          : "Disetujui Presdir"
+                          ? "Awaiting Presdir Approval"
+                          : "Approved by Presdir"
                   }
                 </span>
               )}
@@ -1576,7 +1554,7 @@ export default function PurchaseOrderTableClient({
             <div className="space-y-4">
               {sortedPOs.length === 0 ? (
                 <Card className="py-12 px-4 text-center">
-                  <EmptyState message="Tidak ada Purchase Order yang cocok dengan filter atau pencarian." />
+                  <EmptyState message="No Purchase Orders match the selected filter or search." />
                 </Card>
               ) : (
                 sortedPOs.map((po) => {
@@ -1632,7 +1610,7 @@ export default function PurchaseOrderTableClient({
                               {po.deliveriesCount !== undefined && po.deliveriesCount > 0 && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
                                   <Truck className="w-3 h-3" />
-                                  {po.deliveriesCount} Surat Jalan
+                                  {po.deliveriesCount} Delivery {po.deliveriesCount === 1 ? "Note" : "Notes"}
                                 </span>
                               )}
                             </div>
@@ -1650,7 +1628,7 @@ export default function PurchaseOrderTableClient({
                               <span>·</span>
                               <span className="flex items-center gap-1 text-slate-600">
                                 <WarehouseIcon className="w-3.5 h-3.5 text-amber-600" />
-                                {po.warehouse?.name ?? "Pusat"}
+                                {po.warehouse?.name ?? "Central"}
                               </span>
                               <span>·</span>
                               <span className="flex items-center gap-1 text-slate-500">
@@ -1675,9 +1653,9 @@ export default function PurchaseOrderTableClient({
                               </div>
                               <div className="text-[11px] text-slate-400 font-mono">
                                 {outstandingQty > 0 ? (
-                                  <span className="text-amber-600 font-medium">Sisa: {outstandingQty}</span>
+                                  <span className="text-amber-600 font-medium">Remaining: {outstandingQty}</span>
                                 ) : (
-                                  <span className="text-emerald-600 font-medium">Tuntas</span>
+                                  <span className="text-emerald-600 font-medium">Completed</span>
                                 )}
                               </div>
                             </div>
@@ -1713,10 +1691,10 @@ export default function PurchaseOrderTableClient({
                           {/* Quick Action buttons */}
                           <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3">
                             <Link
-                              href={`/purchasing/purchase-orders/${po.id}/print`}
+                              href={`/purchasing/purchase-orders/${po.id}/print?auto=true`}
                               target="_blank"
                               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Cetak PDF"
+                              title="Print PDF"
                             >
                               <Printer className="w-4 h-4" />
                             </Link>
@@ -1725,7 +1703,7 @@ export default function PurchaseOrderTableClient({
                               href={`/purchasing/purchase-orders/${po.id}`}
                               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50/80 hover:bg-blue-100/80 rounded-lg transition-colors"
                             >
-                              Detail <ArrowRight className="w-3 h-3" />
+                              Details <ArrowRight className="w-3 h-3" />
                             </Link>
                           </div>
                         </div>
@@ -1738,13 +1716,13 @@ export default function PurchaseOrderTableClient({
                             <thead className="bg-slate-50/90 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200">
                               <tr>
                                 <th className="px-4 py-3 w-10 text-center">No</th>
-                                <th className="px-4 py-3">Barang (Item) & Spek Kemasan</th>
-                                <th className="px-4 py-3 text-right">Qty PO</th>
-                                <th className="px-4 py-3 text-right">Terkirim (Surat Jalan)</th>
-                                <th className="px-4 py-3 text-right">Diterima Gudang</th>
-                                <th className="px-4 py-3 text-right">Sisa (Outstanding)</th>
-                                <th className="px-4 py-3 text-center">Progres Fisik</th>
-                                <th className="px-4 py-3 text-center">Status Item</th>
+                                <th className="px-4 py-3">Item &amp; Packaging Spec</th>
+                                <th className="px-4 py-3 text-right">PO Qty</th>
+                                <th className="px-4 py-3 text-right">Delivered (DN)</th>
+                                <th className="px-4 py-3 text-right">Warehouse Received</th>
+                                <th className="px-4 py-3 text-right">Outstanding</th>
+                                <th className="px-4 py-3 text-center">Item Progress</th>
+                                <th className="px-4 py-3 text-center">Item Status</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1763,13 +1741,13 @@ export default function PurchaseOrderTableClient({
                                     ? calculateProgressPercent(d.receivedQty, d.qty)
                                     : 0;
 
-                                let itemStatusBadge = { label: "Menunggu", color: "slate" as any };
+                                let itemStatusBadge = { label: "Waiting", color: "slate" as any };
                                 if (d.receivedQty >= d.qty && d.qty > 0) {
-                                  itemStatusBadge = { label: "Tuntas", color: "green" };
+                                  itemStatusBadge = { label: "Completed", color: "green" };
                                 } else if (d.receivedQty > 0) {
-                                  itemStatusBadge = { label: "Diterima Sebagian", color: "blue" };
+                                  itemStatusBadge = { label: "Partially Received", color: "blue" };
                                 } else if ((d.deliveredQty || 0) > 0) {
-                                  itemStatusBadge = { label: "Dalam Pengiriman", color: "amber" };
+                                  itemStatusBadge = { label: "In Delivery", color: "amber" };
                                 }
 
                                 return (
@@ -1782,10 +1760,10 @@ export default function PurchaseOrderTableClient({
                                     </td>
                                     <td className="px-4 py-3">
                                       <div className="font-semibold text-slate-900 text-sm">
-                                        {d.item?.name || "Item tanpa nama"}
+                                        {d.item?.name || "Unnamed item"}
                                       </div>
                                       <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                                        Kode: {d.item?.code} · Konversi: 1 {pkgUnit} = {pkgSize}{" "}
+                                        Code: {d.item?.code} · Conversion: 1 {pkgUnit} = {pkgSize}{" "}
                                         {d.item?.unit || "kg"}
                                       </div>
                                     </td>
@@ -1798,7 +1776,7 @@ export default function PurchaseOrderTableClient({
                                     <td className="px-4 py-3 text-right whitespace-nowrap text-slate-700">
                                       <div className="text-sm">{(d.deliveredQty || 0).toLocaleString("id-ID")} {d.item?.unit || "kg"}</div>
                                       <div className="text-[11px] text-slate-400">
-                                        surat jalan
+                                        delivery notes
                                       </div>
                                     </td>
                                     <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-emerald-600">
@@ -1810,7 +1788,7 @@ export default function PurchaseOrderTableClient({
                                     <td className="px-4 py-3 text-right whitespace-nowrap font-semibold">
                                       {sisa === 0 ? (
                                         <span className="text-emerald-600 flex items-center justify-end gap-1 text-xs">
-                                          <Check className="w-3.5 h-3.5" /> Lengkap
+                                          <Check className="w-3.5 h-3.5" /> Complete
                                         </span>
                                       ) : (
                                         <div className="text-amber-600">
@@ -1852,7 +1830,7 @@ export default function PurchaseOrderTableClient({
 
                           {po.notes && (
                             <div className="px-5 py-2.5 bg-slate-50/70 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-1.5">
-                              <span className="font-semibold text-slate-700">Catatan PO:</span>
+                              <span className="font-semibold text-slate-700">PO Notes:</span>
                               <span>{po.notes}</span>
                             </div>
                           )}
@@ -1873,24 +1851,24 @@ export default function PurchaseOrderTableClient({
                   <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200">
                     <tr>
                       <th className="px-3.5 py-3 w-10 text-center">No</th>
-                      <th className="px-3.5 py-3">No. PO</th>
-                      <th className="px-3.5 py-3">Supplier & Gudang</th>
-                      <th className="px-3.5 py-3">Tanggal PO</th>
-                      <th className="px-3.5 py-3">Barang (Item) & Spek Kemasan</th>
-                      <th className="px-3.5 py-3 text-right">Qty PO</th>
-                      <th className="px-3.5 py-3 text-right">Terkirim</th>
-                      <th className="px-3.5 py-3 text-right">Diterima</th>
-                      <th className="px-3.5 py-3 text-right">Sisa</th>
-                      <th className="px-3.5 py-3 text-center">Progres</th>
-                      <th className="px-3.5 py-3 text-center">Status Item</th>
-                      <th className="px-3.5 py-3 text-center">Aksi</th>
+                      <th className="px-3.5 py-3">PO Number</th>
+                      <th className="px-3.5 py-3">Supplier &amp; Warehouse</th>
+                      <th className="px-3.5 py-3">PO Date</th>
+                      <th className="px-3.5 py-3">Item &amp; Packaging Spec</th>
+                      <th className="px-3.5 py-3 text-right">PO Qty</th>
+                      <th className="px-3.5 py-3 text-right">Delivered</th>
+                      <th className="px-3.5 py-3 text-right">Received</th>
+                      <th className="px-3.5 py-3 text-right">Remaining</th>
+                      <th className="px-3.5 py-3 text-center">Progress</th>
+                      <th className="px-3.5 py-3 text-center">Item Status</th>
+                      <th className="px-3.5 py-3 text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {allFlatItems.length === 0 ? (
                       <tr>
                         <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
-                          Tidak ada baris item yang sesuai dengan filter atau pencarian.
+                          No items match the selected filter or search.
                         </td>
                       </tr>
                     ) : (
@@ -1904,13 +1882,13 @@ export default function PurchaseOrderTableClient({
                         const sisaPkg =
                           pkgSize > 0 ? Math.ceil(row.outstandingQty / pkgSize) : row.outstandingQty;
 
-                        let itemStatusBadge = { label: "Menunggu", color: "slate" as any };
+                        let itemStatusBadge = { label: "Waiting", color: "slate" as any };
                         if (row.receivedQty >= row.qty && row.qty > 0) {
-                          itemStatusBadge = { label: "Tuntas", color: "green" };
+                          itemStatusBadge = { label: "Completed", color: "green" };
                         } else if (row.receivedQty > 0) {
-                          itemStatusBadge = { label: "Sebagian", color: "blue" };
+                          itemStatusBadge = { label: "Partial", color: "blue" };
                         } else if (row.deliveredQty > 0) {
-                          itemStatusBadge = { label: "Dalam Kirim", color: "amber" };
+                          itemStatusBadge = { label: "In Delivery", color: "amber" };
                         }
 
                         return (
@@ -1933,7 +1911,7 @@ export default function PurchaseOrderTableClient({
                               <div className="font-semibold text-slate-800">{row.supplierName}</div>
                               <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
                                 <WarehouseIcon className="w-3 h-3 text-amber-600" />
-                                {row.warehouseName || "Pusat"}
+                                {row.warehouseName || "Central"}
                               </div>
                             </td>
                             <td className="px-3.5 py-3 whitespace-nowrap text-slate-600">
@@ -1942,7 +1920,7 @@ export default function PurchaseOrderTableClient({
                             <td className="px-3.5 py-3">
                               <div className="font-semibold text-slate-900">{row.item.name}</div>
                               <div className="text-[11px] text-slate-400 font-mono">
-                                {row.item.code} · Spek: 1 {pkgUnit} = {pkgSize} {row.item.unit || "kg"}
+                                {row.item.code} · Spec: 1 {pkgUnit} = {pkgSize} {row.item.unit || "kg"}
                               </div>
                             </td>
                             <td className="px-3.5 py-3 text-right whitespace-nowrap font-medium text-slate-800">
@@ -1959,7 +1937,7 @@ export default function PurchaseOrderTableClient({
                             <td className="px-3.5 py-3 text-right whitespace-nowrap font-semibold">
                               {row.outstandingQty === 0 ? (
                                 <span className="text-emerald-600 flex items-center justify-end gap-1">
-                                  <Check className="w-3 h-3" /> Lengkap
+                                  <Check className="w-3 h-3" /> Complete
                                 </span>
                               ) : (
                                 <div className="text-amber-600">
@@ -1996,7 +1974,7 @@ export default function PurchaseOrderTableClient({
                                 href={`/purchasing/purchase-orders/${row.poId}`}
                                 className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
                               >
-                                Buka PO <ArrowRight className="w-3 h-3" />
+                                Open PO <ArrowRight className="w-3 h-3" />
                               </Link>
                             </td>
                           </tr>
@@ -2012,15 +1990,15 @@ export default function PurchaseOrderTableClient({
           {/* Detailed View Footer */}
           <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between text-xs text-slate-500 font-medium">
             <span>
-              Menampilkan <strong className="text-slate-800">{allFlatItems.length}</strong> baris item dari{" "}
-              <strong className="text-slate-800">{sortedPOs.length}</strong> Purchase Order di halaman ini
+              Showing <strong className="text-slate-800">{allFlatItems.length}</strong> item rows from{" "}
+              <strong className="text-slate-800">{sortedPOs.length}</strong> Purchase Orders on this page
             </span>
             <button
               type="button"
               onClick={() => setMainView("summary")}
               className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
             >
-              Kembali ke Ringkasan PO →
+              Back to PO Summary →
             </button>
           </div>
         </div>
@@ -2038,9 +2016,9 @@ export default function PurchaseOrderTableClient({
                 <AlertTriangle className="h-6 w-6" />
               </div>
               <div className="flex-1">
-                <h3 className="text-base font-bold text-slate-900">Hapus Purchase Order?</h3>
+                <h3 className="text-base font-bold text-slate-900">Delete Purchase Order?</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Anda akan menghapus PO <strong className="text-slate-900">{deleteTarget.poNumber}</strong> untuk supplier{" "}
+                  You are about to delete PO <strong className="text-slate-900">{deleteTarget.poNumber}</strong> for supplier{" "}
                   <strong className="text-slate-900">{deleteTarget.supplier.name}</strong>.
                 </p>
               </div>
@@ -2049,12 +2027,12 @@ export default function PurchaseOrderTableClient({
             <div className="rounded-xl bg-amber-50 p-3.5 text-xs text-amber-900 border border-amber-200/80 leading-relaxed">
               <p className="font-semibold mb-1 flex items-center gap-1.5 text-amber-800">
                 <span>
-                  {deleteTarget?.status === "CANCELLED" ? "Informasi PO Dibatalkan" : "Informasi Status Draft"}
+                  {deleteTarget?.status === "CANCELLED" ? "Cancelled PO Notice" : "Draft Status Notice"}
                 </span>
               </p>
               {deleteTarget?.status === "CANCELLED"
-                ? "PO ini berstatus Dibatalkan (Cancelled). Tindakan ini akan menghapus data PO dan seluruh item rinciannya secara permanen dari sistem."
-                : "PO ini belum dikirim ke supplier (status Draft). Tindakan ini akan menghapus data PO dan seluruh item rinciannya secara permanen."}
+                ? "This PO is Cancelled. This action will permanently delete the PO and all its line items from the system."
+                : "This PO has not been sent to the supplier (Draft status). This action will permanently delete the PO and all its line items."}
             </div>
 
             {deleteError && (
@@ -2070,7 +2048,7 @@ export default function PurchaseOrderTableClient({
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
               >
-                Batal
+                Cancel
               </Button>
               <button
                 type="button"
@@ -2079,7 +2057,7 @@ export default function PurchaseOrderTableClient({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {deleting ? "Menghapus..." : "Ya, Hapus PO"}
+                {deleting ? "Deleting..." : "Yes, Delete PO"}
               </button>
             </div>
           </div>
@@ -2102,9 +2080,7 @@ export default function PurchaseOrderTableClient({
               <div>
                 <p className="text-sm font-bold text-white flex items-center gap-2">
                   <span>
-                    {isEnglish
-                      ? `${selectedPoIds.size} ${selectedPoIds.size === 1 ? "PO" : "POs"} Selected`
-                      : `${selectedPoIds.size} PO Terpilih`}
+                    {`${selectedPoIds.size} ${selectedPoIds.size === 1 ? "PO" : "POs"} Selected`}
                   </span>
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isL2
@@ -2112,15 +2088,13 @@ export default function PurchaseOrderTableClient({
                       : "bg-amber-500 text-slate-950"
                       }`}
                   >
-                    {isL2 ? "President Director (L2)" : isEnglish ? "Purchasing Manager (L1)" : "Manager L1"}
+                    {isL2 ? "President Director (L2)" : "Purchasing Manager (L1)"}
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-300">
                   {isL2
                     ? "Ready for batch digital signature authorization"
-                    : isEnglish
-                      ? "Ready for batch manager digital approval"
-                      : "Siap disetujui (TTD digital) secara bersamaan"}
+                    : "Ready for batch manager digital approval"}
                 </p>
               </div>
             </div>
@@ -2131,7 +2105,7 @@ export default function PurchaseOrderTableClient({
                 onClick={() => setSelectedPoIds(new Set())}
                 className="px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
               >
-                {isEnglish ? "Cancel" : "Batal"}
+                Cancel
               </button>
               <button
                 type="button"
@@ -2143,9 +2117,7 @@ export default function PurchaseOrderTableClient({
               >
                 <Check className="w-4 h-4" />
                 <span>
-                  {isEnglish
-                    ? `Approve Selected (${selectedPoIds.size})`
-                    : `Approve Terpilih (${selectedPoIds.size})`}
+                  {`Approve Selected (${selectedPoIds.size})`}
                 </span>
               </button>
             </div>
@@ -2170,16 +2142,12 @@ export default function PurchaseOrderTableClient({
                 <h3 className="text-base font-bold text-slate-900">
                   {isL2
                     ? "Batch Authorization — President Director (L2)"
-                    : isEnglish
-                      ? "Batch Approval — Purchasing Manager (L1)"
-                      : "Persetujuan Massal (Batch Approval)"}
+                    : "Batch Approval — Purchasing Manager (L1)"}
                 </h3>
                 <p className="text-xs text-slate-500">
                   {isL2
                     ? "Digital Signature & SHA-256 Cryptographic Verification"
-                    : isEnglish
-                      ? "Digital Signature & Manager Authorization"
-                      : "Verifikasi tanda tangan digital Manager Purchasing (L1)"}
+                    : "Digital Signature & Manager Authorization"}
                 </p>
               </div>
             </div>
@@ -2191,9 +2159,7 @@ export default function PurchaseOrderTableClient({
                 }`}
             >
               <p className="font-semibold">
-                {isEnglish
-                  ? `You are about to sign and approve ${selectedPoIds.size} Purchase Order${selectedPoIds.size === 1 ? "" : "s"}:`
-                  : `Anda akan menyetujui ${selectedPoIds.size} Purchase Order berikut:`}
+                {`You are about to sign and approve ${selectedPoIds.size} Purchase Order${selectedPoIds.size === 1 ? "" : "s"}:`}
               </p>
               <div className="max-h-36 overflow-y-auto space-y-1 pr-1 font-mono text-[11px] pt-1">
                 {sortedPOs
@@ -2216,9 +2182,7 @@ export default function PurchaseOrderTableClient({
             <p className="text-xs text-slate-600 leading-relaxed">
               {isL2
                 ? "Upon confirmation, a cryptographic SHA-256 verification hash will be sealed for each Purchase Order, marking them fully authorized and ready for delivery/processing. This approval action will be permanently recorded in the system audit trail."
-                : isEnglish
-                  ? "Upon confirmation, your digital signature and approval timestamp will be recorded for each Purchase Order, advancing them to the President Director for final authorization. This approval action will be permanently recorded in the system audit trail."
-                  : "Setelah disetujui, Purchase Order akan diteruskan ke tahap persetujuan Presdir (L2) atau siap dikirimkan ke supplier. Seluruh tindakan persetujuan akan dicatat secara otomatis ke dalam audit log sistem."}
+                : "Upon confirmation, your digital signature and approval timestamp will be recorded for each Purchase Order, advancing them to the President Director for final authorization. This approval action will be permanently recorded in the system audit trail."}
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2228,7 +2192,7 @@ export default function PurchaseOrderTableClient({
                 onClick={() => setBatchApproveModalOpen(false)}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
               >
-                {isEnglish ? "Cancel" : "Batal"}
+                Cancel
               </button>
               <button
                 type="button"
@@ -2239,15 +2203,13 @@ export default function PurchaseOrderTableClient({
                 {isBatchApproving ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>{isEnglish ? "Processing..." : "Memproses..."}</span>
+                    <span>Processing...</span>
                   </>
                 ) : (
                   <>
                     <Check className="w-4 h-4" />
                     <span>
-                      {isEnglish
-                        ? `Yes, Approve All (${selectedPoIds.size} ${selectedPoIds.size === 1 ? "PO" : "POs"})`
-                        : `Ya, Setujui Semua (${selectedPoIds.size} PO)`}
+                      {`Yes, Approve All (${selectedPoIds.size} ${selectedPoIds.size === 1 ? "PO" : "POs"})`}
                     </span>
                   </>
                 )}
@@ -2267,13 +2229,13 @@ export default function PurchaseOrderTableClient({
               </div>
               <div>
                 <p className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>{selectedPoIds.size} PO Terpilih</span>
+                  <span>{selectedPoIds.size} PO{selectedPoIds.size === 1 ? "" : "s"} Selected</span>
                   <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-500 text-white">
-                    Siap Dikirim ke Supplier
+                    Ready to Send to Supplier
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-300">
-                  PO sudah ditandatangani dan siap diteruskan ke supplier terkait
+                  POs are signed and ready to be dispatched to their suppliers
                 </p>
               </div>
             </div>
@@ -2284,7 +2246,7 @@ export default function PurchaseOrderTableClient({
                 onClick={() => setSelectedPoIds(new Set())}
                 className="px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -2292,7 +2254,7 @@ export default function PurchaseOrderTableClient({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-white font-bold text-xs rounded-xl shadow-lg transition-all cursor-pointer bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-950/40"
               >
                 <Send className="w-4 h-4" />
-                <span>Kirim Terpilih ({selectedPoIds.size})</span>
+                <span>Send Selected ({selectedPoIds.size})</span>
               </button>
             </div>
           </div>
@@ -2309,17 +2271,17 @@ export default function PurchaseOrderTableClient({
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Kirim Purchase Order ke Supplier
+                  Send Purchase Orders to Supplier
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Pengiriman massal PO yang telah ditandatangani / diapprove
+                  Batch dispatch of signed / approved Purchase Orders
                 </p>
               </div>
             </div>
 
             <div className="p-3 rounded-xl text-xs space-y-1 border bg-blue-50/70 border-blue-200 text-blue-950">
               <p className="font-semibold">
-                Anda akan mengirimkan {selectedPoIds.size} Purchase Order berikut ke supplier masing-masing:
+                You are about to send the following {selectedPoIds.size} Purchase Order{selectedPoIds.size === 1 ? "" : "s"} to their respective suppliers:
               </p>
               <div className="max-h-36 overflow-y-auto space-y-1 pr-1 font-mono text-[11px] pt-1">
                 {sortedPOs
@@ -2339,7 +2301,7 @@ export default function PurchaseOrderTableClient({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Setelah dikonfirmasi, status Purchase Order akan otomatis diperbarui menjadi <strong>Menunggu Pengiriman (Waiting Delivery)</strong>, notifikasi dikirimkan ke portal supplier, dan sistem akan langsung <strong>membuka draf email Gmail</strong> dengan rincian PO beserta tautan unduh dokumen PDF resmi bertanda tangan digital sebagai arsip.
+              Once confirmed, the Purchase Order status will automatically update to <strong>Waiting Delivery</strong>, notifications will be sent to the supplier portal, and the system will immediately <strong>open a Gmail draft</strong> with PO details and official digitally signed PDF archive download links.
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2349,7 +2311,7 @@ export default function PurchaseOrderTableClient({
                 onClick={() => setBatchSendModalOpen(false)}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
               >
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -2360,12 +2322,12 @@ export default function PurchaseOrderTableClient({
                 {isBatchSending ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Mengirim...</span>
+                    <span>Sending...</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-4 h-4" />
-                    <span>Kirim & Buka Gmail ({selectedPoIds.size} PO)</span>
+                    <span>Send &amp; Open Gmail ({selectedPoIds.size} POs)</span>
                   </>
                 )}
               </button>
@@ -2385,10 +2347,10 @@ export default function PurchaseOrderTableClient({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Purchase Order Berhasil Diproses!
+                    Purchase Orders Processed Successfully!
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Status PO telah diperbarui ke Menunggu Pengiriman & draf email disiapkan
+                    PO status updated to Waiting Delivery and email drafts are ready
                   </p>
                 </div>
               </div>
@@ -2404,10 +2366,10 @@ export default function PurchaseOrderTableClient({
             <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3 text-xs text-amber-900 space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-amber-800">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
-                <span>Informasi Pengiriman Email & Arsip Dokumen PDF:</span>
+                <span>Email Dispatch &amp; PDF Archive Information:</span>
               </div>
               <p className="text-[11px] leading-relaxed">
-                Tautan unduh dokumen PDF resmi bertanda tangan digital sudah otomatis disertakan di dalam badan pesan email Gmail. Anda juga dapat mengklik tombol <strong>Cetak / PDF</strong> di bawah ini jika ingin mengunduh berkasnya secara manual dan melampirkannya ke Gmail sebagai arsip.
+                Download links for the official digitally signed PDF documents are automatically included in the Gmail message body. You can also click the <strong>Print / PDF</strong> buttons below to manually download and attach the files in Gmail for archiving.
               </p>
             </div>
 
@@ -2429,7 +2391,7 @@ export default function PurchaseOrderTableClient({
                         {batch.supplierEmail ? (
                           <span className="text-blue-600 font-sans">{batch.supplierEmail}</span>
                         ) : (
-                          <span className="text-amber-600 italic font-sans">(Email belum terdaftar di data supplier)</span>
+                          <span className="text-amber-600 italic font-sans">(No email registered on supplier record)</span>
                         )}
                       </p>
                     </div>
@@ -2438,17 +2400,17 @@ export default function PurchaseOrderTableClient({
                       type="button"
                       onClick={() => window.open(batch.gmailUrl, "_blank")}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0"
-                      title="Buka draf email di Google Gmail"
+                      title="Open email draft in Gmail"
                     >
                       <Mail className="w-3.5 h-3.5" />
-                      <span>Buka Gmail</span>
+                      <span>Open Gmail</span>
                       <ExternalLink className="w-3 h-3 text-rose-200" />
                     </button>
                   </div>
 
                   <div className="pt-2 border-t border-slate-200/60">
                     <p className="text-[11px] font-semibold text-slate-600 mb-1">
-                      Dokumen PO Terkait ({batch.pos.length} PO):
+                      Related PO Documents ({batch.pos.length} POs):
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {batch.pdfLinks.map((pdf) => (
@@ -2457,7 +2419,7 @@ export default function PurchaseOrderTableClient({
                           type="button"
                           onClick={() => window.open(pdf.url, "_blank")}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition-colors cursor-pointer"
-                          title={`Buka cetak / simpan PDF untuk ${pdf.poNumber}`}
+                          title={`Open print / save PDF for ${pdf.poNumber}`}
                         >
                           <Printer className="w-3 h-3 text-slate-500" />
                           <span>{pdf.poNumber}</span>
@@ -2476,7 +2438,7 @@ export default function PurchaseOrderTableClient({
                 onClick={() => setSentEmailBatches(null)}
                 className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
               >
-                Selesai / Tutup
+                Done / Close
               </button>
             </div>
           </div>

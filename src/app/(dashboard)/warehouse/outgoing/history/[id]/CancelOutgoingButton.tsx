@@ -32,7 +32,7 @@ export default function CancelOutgoingButton({
         router.refresh();
       }
     } catch {
-      setError("Gagal membatalkan transaksi.");
+      setError("Failed to cancel transaction.");
     } finally {
       setLoading(false);
     }
@@ -50,7 +50,7 @@ export default function CancelOutgoingButton({
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-xs transition cursor-pointer shadow-2xs"
       >
         <RotateCcw className="w-3.5 h-3.5" />
-        <span>Batalkan Transaksi Ini</span>
+        <span>Cancel This Transaction</span>
       </button>
 
       {isOpen && (
@@ -59,7 +59,7 @@ export default function CancelOutgoingButton({
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5 text-red-600">
                 <AlertTriangle className="w-5 h-5 shrink-0" />
-                <h3 className="font-bold text-slate-900 text-base">Batalkan Transaksi Outgoing</h3>
+                <h3 className="font-bold text-slate-900 text-base">Cancel Outgoing Transaction</h3>
               </div>
               <button
                 type="button"
@@ -72,13 +72,13 @@ export default function CancelOutgoingButton({
 
             <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 space-y-1.5">
               <div className="font-semibold flex items-center gap-1">
-                <span>Konfirmasi Sistem:</span>
+                <span>System Confirmation:</span>
               </div>
               <p>
-                Transaksi <strong>{outgoingNumber}</strong> ({totalQty} kemasan) akan ditandai <strong>DIBATALKAN</strong>.
+                Transaction <strong>{outgoingNumber}</strong> ({totalQty} packages) will be marked as <strong>CANCELLED</strong>.
               </p>
               <p className="text-emerald-800 font-bold bg-emerald-50/80 p-2 rounded-lg border border-emerald-200 mt-1">
-                ✓ Seluruh stok barang pada transaksi ini akan otomatis dikembalikan ke saldo gudang seketika.
+                ✓ All stock items in this transaction will be automatically returned to the warehouse balance immediately.
               </p>
             </div>
 
@@ -90,13 +90,13 @@ export default function CancelOutgoingButton({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Alasan Pembatalan
+                Cancellation Reason
               </label>
               <input
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Contoh: Salah scan part, salah jumlah, atau pembatalan pemakaian"
+                placeholder="Example: Wrong part scanned, wrong quantity, or cancelled request"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-hidden focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
                 autoFocus
               />
@@ -109,7 +109,7 @@ export default function CancelOutgoingButton({
                 disabled={loading}
                 className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition cursor-pointer"
               >
-                Tutup
+                Close
               </button>
               <button
                 type="button"
@@ -120,12 +120,12 @@ export default function CancelOutgoingButton({
                 {loading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Membatalkan...</span>
+                    <span>Cancelling...</span>
                   </>
                 ) : (
                   <>
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Ya, Batalkan Transaksi</span>
+                    <span>Yes, Cancel Transaction</span>
                   </>
                 )}
               </button>

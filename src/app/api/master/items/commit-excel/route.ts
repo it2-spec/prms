@@ -145,10 +145,10 @@ export async function POST(req: NextRequest) {
       created,
       updated,
       skipped,
-      message: `${created} item dibuat, ${updated} diperbarui, ${skipped} dilewati`,
+      message: `${created} item(s) created, ${updated} updated, ${skipped} skipped`,
     });
   } catch (err: any) {
     console.error("commit-items-excel error:", err);
-    return NextResponse.json({ error: err.message || "Gagal menyimpan item" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to save items" }, { status: 500 });
   }
 }

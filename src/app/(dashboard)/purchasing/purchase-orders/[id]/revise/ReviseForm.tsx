@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Trash2,
@@ -24,6 +25,11 @@ import {
 import SearchableSelect from "@/components/SearchableSelect";
 import MultiSelect from "@/components/MultiSelect";
 import { Button, Badge } from "@/components/ui";
+import {
+  formatAccountingNumber,
+  formatAccountingInputValue,
+  parseAccountingInput,
+} from "@/lib/format";
 
 export type ItemOption = {
   id: string;
@@ -61,7 +67,7 @@ export type DetailRow = {
   itemId: string;
   qty: number | "";
   packageQty?: number | "";
-  unitPrice: number | "";
+  unitPrice: number | string;
   receivedQty?: number;
 };
 
@@ -93,27 +99,25 @@ interface ReviseFormProps {
   revisePo: (poId: string, formData: FormData) => Promise<{ error?: string; redirect?: string }>;
 }
 
-function angkaTerbilang(nilai: number): string {
-  const bilangan = [
-    "", "Satu", "Dua", "Tiga", "Empat", "Lima",
-    "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas",
+function numberToWordsEn(nilai: number): string {
+  const ones = [
+    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen",
   ];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
   const n = Math.floor(Math.abs(nilai));
-  if (n < 12) return bilangan[n];
-  if (n < 20) return angkaTerbilang(n - 10) + " Belas";
-  if (n < 100) return angkaTerbilang(Math.floor(n / 10)) + " Puluh " + angkaTerbilang(n % 10);
-  if (n < 200) return "Seratus " + angkaTerbilang(n - 100);
-  if (n < 1000) return angkaTerbilang(Math.floor(n / 100)) + " Ratus " + angkaTerbilang(n % 100);
-  if (n < 2000) return "Seribu " + angkaTerbilang(n - 1000);
-  if (n < 1000000) return angkaTerbilang(Math.floor(n / 1000)) + " Ribu " + angkaTerbilang(n % 1000);
-  if (n < 1000000000) return angkaTerbilang(Math.floor(n / 1000000)) + " Juta " + angkaTerbilang(n % 1000000);
-  if (n < 1000000000000) return angkaTerbilang(Math.floor(n / 1000000000)) + " Miliar " + angkaTerbilang(n % 1000000000);
-  return angkaTerbilang(Math.floor(n / 1000000000000)) + " Triliun " + angkaTerbilang(n % 1000000000000);
+  if (n < 20) return ones[n];
+  if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+  if (n < 1000) return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + numberToWordsEn(n % 100) : "");
+  if (n < 1000000) return numberToWordsEn(Math.floor(n / 1000)) + " Thousand" + (n % 1000 ? " " + numberToWordsEn(n % 1000) : "");
+  if (n < 1000000000) return numberToWordsEn(Math.floor(n / 1000000)) + " Million" + (n % 1000000 ? " " + numberToWordsEn(n % 1000000) : "");
+  if (n < 1000000000000) return numberToWordsEn(Math.floor(n / 1000000000)) + " Billion" + (n % 1000000000 ? " " + numberToWordsEn(n % 1000000000) : "");
+  return numberToWordsEn(Math.floor(n / 1000000000000)) + " Trillion" + (n % 1000000000000 ? " " + numberToWordsEn(n % 1000000000000) : "");
 }
 
-function formatTerbilang(nilai: number): string {
-  if (nilai <= 0) return "Nol Rupiah";
-  const hasil = angkaTerbilang(nilai).replace(/\s+/g, " ").trim();
+function formatAmountInWords(nilai: number): string {
+  if (nilai <= 0) return "Zero Rupiah";
+  const hasil = numberToWordsEn(nilai).replace(/\s+/g, " ").trim();
   return `${hasil} Rupiah`;
 }
 
@@ -136,6 +140,7 @@ export default function ReviseForm({
   previousRevisions = [],
   revisePo,
 }: ReviseFormProps) {
+  const router = useRouter();
   const nextRevTag = `REV ${String(revisionCount + 1).padStart(2, "0")}`;
 
   const [warehouseId, setWarehouseId] = useState(initialWarehouseId);
@@ -175,7 +180,7 @@ export default function ReviseForm({
   );
   const vatAmount = includeVat ? Math.round(subtotal * 0.11) : 0;
   const grandTotal = subtotal + vatAmount;
-  const terbilangText = formatTerbilang(grandTotal);
+  const terbilangText = formatAmountInWords(grandTotal);
 
   // ─── LIVE REVISION DETECTOR: Deteksi perubahan secara otomatis ───
   const changesDetector = useMemo(() => {
@@ -204,7 +209,7 @@ export default function ReviseForm({
         if (oldQty !== newQty) {
           const diff = newQty - oldQty;
           qtyChanges.push(
-            `${itemName}: Qty diubah dari ${oldQty} ${unit} ➔ ${newQty} ${unit} (${diff > 0 ? "+" : ""}${diff} ${unit})`
+            `${itemName}: Qty changed from ${oldQty} ${unit} ➔ ${newQty} ${unit} (${diff > 0 ? "+" : ""}${diff} ${unit})`
           );
         }
 
@@ -212,7 +217,7 @@ export default function ReviseForm({
         const newPrice = Number(r.unitPrice) || 0;
         if (Math.abs(oldPrice - newPrice) > 0.01) {
           priceChanges.push(
-            `${itemName}: Harga satuan diubah dari Rp ${oldPrice.toLocaleString("id-ID")} ➔ Rp ${newPrice.toLocaleString("id-ID")}`
+            `${itemName}: Unit price changed from Rp ${oldPrice.toLocaleString("id-ID")} ➔ Rp ${newPrice.toLocaleString("id-ID")}`
           );
         }
       }
@@ -223,7 +228,7 @@ export default function ReviseForm({
       if (!currentItemIds.has(oldD.itemId)) {
         const it = itemMap.get(oldD.itemId);
         const itemName = it ? `${it.name} (${it.code})` : oldD.itemId;
-        itemsRemoved.push(`${itemName} (semula ${oldD.qty} ${it?.unit || "kg"})`);
+        itemsRemoved.push(`${itemName} (previously ${oldD.qty} ${it?.unit || "kg"})`);
       }
     }
 
@@ -231,18 +236,18 @@ export default function ReviseForm({
     if (warehouseId !== initialWarehouseId) {
       const oldW = warehouses.find((w) => w.id === initialWarehouseId)?.name || initialWarehouseId;
       const newW = warehouses.find((w) => w.id === warehouseId)?.name || warehouseId;
-      otherChanges.push(`Gudang Tujuan: ${oldW} ➔ ${newW}`);
+      otherChanges.push(`Destination Warehouse: ${oldW} ➔ ${newW}`);
     }
 
     if (expectedDelivery !== initialExpectedDelivery) {
       otherChanges.push(
-        `Estimasi Kirim: ${initialExpectedDelivery || "Kosong"} ➔ ${expectedDelivery || "Kosong"}`
+        `Expected Delivery: ${initialExpectedDelivery || "Empty"} ➔ ${expectedDelivery || "Empty"}`
       );
     }
 
     const currentDeptStr = selectedDepts.join(", ");
     if (currentDeptStr !== initialDepartment) {
-      otherChanges.push(`Departemen: ${initialDepartment || "Kosong"} ➔ ${currentDeptStr || "Kosong"}`);
+      otherChanges.push(`Department: ${initialDepartment || "Empty"} ➔ ${currentDeptStr || "Empty"}`);
     }
 
     if (purposeProject.trim() !== initialPurposeProject.trim()) {
@@ -347,7 +352,7 @@ export default function ReviseForm({
         if (key === "unitPrice") {
           return {
             ...row,
-            unitPrice: val === "" ? "" : Math.max(0, Number(val) || 0),
+            unitPrice: val === "" ? "" : String(val),
           };
         }
 
@@ -358,12 +363,12 @@ export default function ReviseForm({
 
   function removeRow(i: number) {
     if (rows.length <= 1) {
-      alert("Minimal satu item barang harus ada dalam Purchase Order.");
+      alert("At least one line item is required in the Purchase Order.");
       return;
     }
     const target = rows[i];
     if (target.receivedQty && target.receivedQty > 0) {
-      alert(`Item ini sudah pernah diterima fisik sebagian (${target.receivedQty}) dan tidak dapat dihapus dari PO.`);
+      alert(`This item has already been partially received (${target.receivedQty}) and cannot be removed from the PO.`);
       return;
     }
     setRows((r) => r.filter((_, idx) => idx !== i));
@@ -374,7 +379,7 @@ export default function ReviseForm({
     setError(null);
 
     if (!revisionReason.trim()) {
-      setError("Alasan revisi wajib diisi! Mohon jelaskan mengapa Purchase Order ini direvisi.");
+      setError("Revision reason is required! Please explain why this Purchase Order is being revised.");
       return;
     }
 
@@ -389,7 +394,7 @@ export default function ReviseForm({
       }));
 
     if (validDetails.length === 0) {
-      setError("Minimal satu item barang harus dipilih dan memiliki kuantitas pemesanan.");
+      setError("At least one item with a valid order quantity must be selected.");
       return;
     }
 
@@ -401,7 +406,7 @@ export default function ReviseForm({
       if (r.receivedQty && r.qty < r.receivedQty && r.qty < originalQty) {
         const it = itemMap.get(r.itemId);
         setError(
-          `Kuantitas item "${it?.name ?? r.itemId}" tidak boleh diturunkan kurang dari jumlah yang sudah diterima gudang (${r.receivedQty}).`
+          `Quantity for "${it?.name ?? r.itemId}" cannot be reduced below the quantity already received at the warehouse (${r.receivedQty}).`
         );
         return;
       }
@@ -424,10 +429,10 @@ export default function ReviseForm({
         setError(res.error);
         setSubmitting(false);
       } else if (res?.redirect) {
-        window.location.href = res.redirect;
+        router.push(res.redirect);
       }
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat memproses revisi PO");
+      setError(err.message || "An error occurred while processing the PO revision");
       setSubmitting(false);
     }
   }
@@ -449,17 +454,17 @@ export default function ReviseForm({
         <div className="text-xs text-amber-900 space-y-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-amber-950 text-sm">
-              Perhatian: Form Revisi Dokumen PO (Revisi ke-{revisionCount + 1})
+              Notice: PO Document Revision Form (Revision #{revisionCount + 1})
             </span>
             <span className="px-2 py-0.5 bg-amber-500 text-white font-mono font-bold text-[11px] rounded-md shadow-2xs">
               {nextRevTag}
             </span>
           </div>
           <p className="leading-relaxed text-amber-800">
-            Menyimpan formulir ini akan mempublikasikan nomor dokumen revisi{" "}
-            <strong>{poNumber} {nextRevTag}</strong> dan secara otomatis{" "}
-            <strong>me-reset persetujuan tanda tangan digital (L1 Manager &amp; L2 Presdir)</strong>{" "}
-            agar perubahan item, qty, atau harga diverifikasi kembali secara berjenjang.
+            Saving this form will issue revision document number{" "}
+            <strong>{poNumber} {nextRevTag}</strong> and automatically{" "}
+            <strong>reset digital signature approvals (L1 Manager &amp; L2 Presdir)</strong>{" "}
+            so item, quantity, or price changes can be re-verified through the approval chain.
           </p>
         </div>
       </div>
@@ -522,7 +527,7 @@ export default function ReviseForm({
           </h2>
           <div className="mt-1 flex items-center justify-center gap-2">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-              Formulir Revisi Dokumen — {nextRevTag}
+              Document Revision Form — {nextRevTag}
             </span>
           </div>
         </div>
@@ -548,9 +553,9 @@ export default function ReviseForm({
 
             {/* Alamat Supplier */}
             <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 text-[11px] text-slate-600">
-              <span className="w-16 font-semibold shrink-0">Alamat :</span>
+              <span className="w-16 font-semibold shrink-0">Address :</span>
               <span className="flex-1 italic">
-                {supplier.address || "— Alamat supplier tidak tersedia —"}
+                {supplier.address || "— Supplier address not available —"}
               </span>
             </div>
 
@@ -577,7 +582,7 @@ export default function ReviseForm({
                 <Calendar className="w-3.5 h-3.5 text-slate-500" />
                 <span>{formattedPoDate}</span>
                 <span className="text-[10px] text-slate-400 font-normal italic">
-                  (Tanggal terbit awal PO)
+                  (Original PO issue date)
                 </span>
               </div>
             </div>
@@ -599,7 +604,7 @@ export default function ReviseForm({
                   <span className="text-amber-600 font-extrabold">{nextRevTag}</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1 flex items-center justify-center gap-1">
-                  <span>Nomor Dokumen Revisi Ke-{revisionCount + 1}</span>
+                  <span>Revision Document #{revisionCount + 1}</span>
                 </div>
               </div>
             </div>
@@ -609,7 +614,7 @@ export default function ReviseForm({
               <label className="text-[10px] font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
                 <span className="flex items-center gap-1">
                   <WarehouseIcon className="w-3 h-3 text-slate-500" />
-                  Warehouse / Lokasi Tujuan :
+                  Destination Warehouse :
                 </span>
               </label>
               <SearchableSelect
@@ -619,8 +624,8 @@ export default function ReviseForm({
                 }))}
                 value={warehouseId}
                 onChange={setWarehouseId}
-                placeholder="Pilih Warehouse..."
-                searchPlaceholder="Cari gudang..."
+                placeholder="Select Warehouse..."
+                searchPlaceholder="Search warehouse..."
               />
             </div>
           </div>
@@ -634,22 +639,22 @@ export default function ReviseForm({
                 <tr className="border-b-2 border-slate-900 bg-slate-100 text-slate-900 text-center font-bold">
                   <th className="border-r border-slate-900 p-2 w-10">NO</th>
                   <th className="border-r border-slate-900 p-2 text-left min-w-[220px]">
-                    DESCRIPTIONS (NAMA BARANG)
+                    DESCRIPTIONS (ITEM NAME)
                   </th>
                   <th className="border-r border-slate-900 p-2 min-w-[140px]">
-                    PACKAGE (SPEK)
+                    PACKAGE (SPEC)
                   </th>
                   <th className="border-r border-slate-900 p-2 w-24 text-right">
-                    QTY (Kemasan)
+                    QTY (Package)
                   </th>
                   <th className="border-r border-slate-900 p-2 w-16 text-center">
-                    SATUAN (Kemasan)
+                    UNIT (Package)
                   </th>
                   <th className="border-r border-slate-900 p-2 w-20 text-right">
-                    QTY (Satuan Dasar)
+                    QTY (Base Unit)
                   </th>
                   <th className="border-r border-slate-900 p-2 w-14 text-center">
-                    SATUAN (Dasar)
+                    UNIT (Base)
                   </th>
                   <th className="border-r border-slate-900 p-2 w-48 min-w-[170px] text-right">
                     UNIT PRICE (Rp)
@@ -657,7 +662,7 @@ export default function ReviseForm({
                   <th className="border-r border-slate-900 p-2 w-36 text-right">
                     AMOUNT (Rp)
                   </th>
-                  <th className="p-2 w-12 text-center">AKSI</th>
+                  <th className="p-2 w-12 text-center">ACTION</th>
                 </tr>
               </thead>
               <tbody>
@@ -691,22 +696,22 @@ export default function ReviseForm({
                           options={itemOptions}
                           value={row.itemId}
                           onChange={(val) => updateRow(idx, "itemId", val)}
-                          placeholder="Pilih item barang..."
-                          searchPlaceholder="Ketik kode atau nama item..."
+                          placeholder="Select item..."
+                          searchPlaceholder="Type item code or name..."
                         />
                         {currentItem?.code && (
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex items-center justify-between">
-                            <span>Kode: {currentItem.code}</span>
+                            <span>Code: {currentItem.code}</span>
                             {hasReceived && (
                               <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 font-semibold text-[9px]">
-                                Sudah diterima: {row.receivedQty} {baseUnit}
+                                Already received: {row.receivedQty} {baseUnit}
                               </span>
                             )}
                           </div>
                         )}
                         {!row.itemId && (
                           <span className="text-[10px] text-amber-600 italic block mt-0.5">
-                            * Item belum dipilih
+                            * Item not selected
                           </span>
                         )}
                       </td>
@@ -730,13 +735,13 @@ export default function ReviseForm({
                               ? "border-amber-300 bg-amber-50/30"
                               : "border-slate-300"
                           }`}
-                          placeholder={hasPackaging ? "Jml Kemasan" : "—"}
+                          placeholder={hasPackaging ? "Pkg Qty" : "—"}
                           value={row.packageQty}
                           onChange={(e) => updateRow(idx, "packageQty", e.target.value)}
                         />
                         {hasPackaging && (
                           <span className="text-[9px] text-blue-600 block text-right mt-0.5 font-medium">
-                            Satuan {pkgUnit}
+                            Unit: {pkgUnit}
                           </span>
                         )}
                       </td>
@@ -761,7 +766,7 @@ export default function ReviseForm({
                                 ? "border-amber-300 bg-amber-50/30 text-slate-900 focus:border-blue-500"
                                 : "bg-white text-slate-900 border-slate-300 focus:border-blue-500"
                             }`}
-                            placeholder={hasPackaging ? "Otomatis" : "Qty"}
+                            placeholder={hasPackaging ? "Auto" : "Qty"}
                             value={row.qty}
                             onChange={(e) => updateRow(idx, "qty", e.target.value)}
                             required
@@ -770,14 +775,14 @@ export default function ReviseForm({
                         {hasPackaging ? (
                           <div
                             className="flex items-center justify-end gap-0.5 text-[9px] text-emerald-700 font-semibold mt-0.5"
-                            title={`Kunci: ${row.packageQty || 0} × ${pkgSize} ${baseUnit}`}
+                            title={`Locked: ${row.packageQty || 0} × ${pkgSize} ${baseUnit}`}
                           >
                             <Lock className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
                             <span className="truncate">({row.packageQty || 0}×{pkgSize})</span>
                           </div>
                         ) : (
                           <span className="text-[9px] text-slate-400 block text-right mt-0.5 truncate">
-                            Langsung
+                            Direct
                           </span>
                         )}
                         {hasReceived && (
@@ -787,11 +792,11 @@ export default function ReviseForm({
                                 ? "text-amber-600 font-semibold"
                                 : "text-slate-500"
                             }`}
-                            title={`Sudah diterima fisik di gudang: ${row.receivedQty} ${baseUnit}`}
+                            title={`Already physically received at warehouse: ${row.receivedQty} ${baseUnit}`}
                           >
                             {(row.receivedQty || 0) > (Number(row.qty) || 0)
-                              ? `Diterima: ${row.receivedQty} (+${(row.receivedQty || 0) - (Number(row.qty) || 0)})`
-                              : `Diterima: ${row.receivedQty}`}
+                              ? `Received: ${row.receivedQty} (+${(row.receivedQty || 0) - (Number(row.qty) || 0)})`
+                              : `Received: ${row.receivedQty}`}
                           </span>
                         )}
                       </td>
@@ -806,37 +811,32 @@ export default function ReviseForm({
                         <input
                           name={`unitPrice_${idx}`}
                           type="text"
-                          inputMode="numeric"
+                          inputMode="decimal"
                           className={`w-full text-right font-bold p-1 border rounded text-xs transition focus:outline-none ${
                             isPriceDifferent
                               ? "border-amber-400 bg-amber-50/50 text-amber-900 font-extrabold focus:border-amber-500"
                               : "border-slate-300 text-slate-900 focus:border-blue-500"
                           }`}
                           placeholder="0"
-                          value={
-                            row.unitPrice === "" || row.unitPrice === undefined || row.unitPrice === null
-                              ? ""
-                              : Number(row.unitPrice).toLocaleString("id-ID")
+                          value={formatAccountingInputValue(row.unitPrice)}
+                          onChange={(e) =>
+                            updateRow(idx, "unitPrice", parseAccountingInput(e.target.value))
                           }
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, "");
-                            updateRow(idx, "unitPrice", digits === "" ? "" : Number(digits));
-                          }}
                         />
                         {isPriceDifferent ? (
                           <span className="text-[9px] text-amber-700 font-bold block text-right mt-0.5 whitespace-nowrap">
-                            ⚡ Diubah ({masterPrice > 0 ? "semula: " + masterPrice.toLocaleString("id-ID") : "kosong"})
+                            ⚡ Modified ({masterPrice > 0 ? "was: " + formatAccountingNumber(masterPrice, 2) : "empty"})
                           </span>
                         ) : masterPrice > 0 ? (
                           <span className="text-[9px] text-slate-400 block text-right mt-0.5">
-                            Harga master
+                            Master price
                           </span>
                         ) : null}
                       </td>
 
                       {/* AMOUNT (Harga Total) */}
                       <td className="border-r border-slate-900 p-2 text-right align-middle font-bold text-slate-900 whitespace-nowrap">
-                        {rowAmount.toLocaleString("id-ID")}
+                        {formatAccountingNumber(rowAmount, 2)}
                       </td>
 
                       {/* AKSI */}
@@ -846,7 +846,7 @@ export default function ReviseForm({
                           onClick={() => removeRow(idx)}
                           className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors disabled:opacity-20 cursor-pointer"
                           disabled={rows.length === 1 || Boolean(hasReceived)}
-                          title={hasReceived ? "Item sudah ada receiving fisik dan tidak boleh dihapus" : "Hapus baris"}
+                          title={hasReceived ? "Item already has physical receiving and cannot be removed" : "Delete row"}
                         >
                           <Trash2 className="w-3.5 h-3.5 mx-auto" />
                         </button>
@@ -866,7 +866,7 @@ export default function ReviseForm({
                       onClick={addRow}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-800 shadow-2xs transition-colors cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5 text-blue-600" /> Tambah Baris Item (Excel Row)
+                      <Plus className="w-3.5 h-3.5 text-blue-600" /> Add Item Row (Excel Row)
                     </button>
                   </td>
                 </tr>
@@ -884,12 +884,12 @@ export default function ReviseForm({
                             options={deptOptions.map((d) => ({ value: d.name, label: d.name }))}
                             values={selectedDepts}
                             onChange={setSelectedDepts}
-                            placeholder="Pilih departemen..."
-                            searchPlaceholder="Ketik nama departemen..."
+                            placeholder="Select department..."
+                            searchPlaceholder="Type department name..."
                             name="department"
                           />
                           <span className="text-[10px] text-slate-500 mt-0.5 block">
-                            Dapat memilih lebih dari satu departemen (Multi-Select)
+                            Multiple departments can be selected (Multi-Select)
                           </span>
                         </div>
                       </div>
@@ -901,7 +901,7 @@ export default function ReviseForm({
                           type="text"
                           name="purposeProject"
                           className="form-control !py-1 !text-xs max-w-md font-medium"
-                          placeholder="Misal: Additional Order / Painting Equipment"
+                          placeholder="e.g. Additional Order / Painting Equipment"
                           value={purposeProject}
                           onChange={(e) => setPurposeProject(e.target.value)}
                         />
@@ -924,7 +924,7 @@ export default function ReviseForm({
                                 }}
                                 className="text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
                               />
-                              <span className="font-medium text-slate-700">Tanggal Pasti</span>
+                              <span className="font-medium text-slate-700">Exact Date</span>
                             </label>
                             <label className="inline-flex items-center gap-1.5 cursor-pointer">
                               <input
@@ -937,7 +937,7 @@ export default function ReviseForm({
                                 }}
                                 className="text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
                               />
-                              <span className="font-medium text-slate-700">Periode Bulan</span>
+                              <span className="font-medium text-slate-700">Month Period</span>
                             </label>
                           </div>
 
@@ -960,7 +960,7 @@ export default function ReviseForm({
                               />
                             )}
                             <span className="text-[10px] text-slate-400">
-                              {deliveryDateType === "DATE" ? "Cth: 25/09/2026" : "Cth: September 2026"}
+                              {deliveryDateType === "DATE" ? "e.g. 25/09/2026" : "e.g. September 2026"}
                             </span>
                           </div>
                         </div>
@@ -973,7 +973,7 @@ export default function ReviseForm({
                           type="text"
                           name="notes"
                           className="form-control !py-1 !text-xs max-w-md"
-                          placeholder="No. Quotation supplier atau instruksi tambahan..."
+                          placeholder="Supplier quotation no. or additional instructions..."
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
                         />
@@ -1025,7 +1025,7 @@ export default function ReviseForm({
         {/* ─── 5. KOTAK TERBILANG ─── */}
         <div className="border border-slate-900 bg-slate-50/70 p-2.5 rounded-xl flex items-center gap-2 text-xs">
           <span className="font-extrabold uppercase tracking-wider text-slate-700 shrink-0">
-            Terbilang :
+            Amount in Words :
           </span>
           <span className="font-bold italic text-slate-900 capitalize flex-1">
             # {terbilangText} #
@@ -1040,25 +1040,25 @@ export default function ReviseForm({
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <GitCommit className="w-4 h-4 text-indigo-600" />
-            Catatan Log Revisi PO ({nextRevTag})
+            PO Revision Log Notes ({nextRevTag})
           </h3>
           <span className="text-[11px] text-slate-500 font-medium">
-            Wajib diisi sebagai pertanggungjawaban audit
+            Required for audit accountability
           </span>
         </div>
 
         {/* Input Alasan Mengapa Direvisi */}
         <div className="space-y-1.5">
           <label className="font-bold text-slate-800 text-xs flex items-center justify-between">
-            <span>Alasan Revisi PO (Mengapa Direvisi?) <span className="text-rose-500">*</span></span>
-            <span className="text-[11px] text-slate-400 font-normal">Wajib diisi</span>
+            <span>PO Revision Reason (Why is it being revised?) <span className="text-rose-500">*</span></span>
+            <span className="text-[11px] text-slate-400 font-normal">Required</span>
           </label>
           <textarea
             value={revisionReason}
             onChange={(e) => setRevisionReason(e.target.value)}
             rows={3}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-            placeholder="Contoh: Revisi kuantitas thinner & penambahan item hardener atas permintaan user painting plant 1, penyesuaian jadwal kirim ke akhir bulan..."
+            placeholder="Example: Revised thinner quantity & added hardener item per Painting Plant 1 request, adjusted delivery schedule to end of month..."
             required
           />
         </div>
@@ -1068,16 +1068,16 @@ export default function ReviseForm({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-indigo-600" />
-              Deteksi Perubahan Otomatis:
+              Automatic Change Detection:
             </span>
             <span className="text-[10px] text-slate-500">
-              {changesDetector.hasAnyChange ? "Ada modifikasi data" : "Belum ada modifikasi"}
+              {changesDetector.hasAnyChange ? "Data modified" : "No modifications yet"}
             </span>
           </div>
 
           {!changesDetector.hasAnyChange ? (
             <p className="text-xs text-slate-400 italic">
-              Belum ada perubahan item, kuantitas, harga, maupun metadata PO yang dilakukan.
+              No changes made to items, quantities, prices, or PO metadata yet.
             </p>
           ) : (
             <div className="space-y-2 text-xs">
@@ -1085,18 +1085,18 @@ export default function ReviseForm({
               {(changesDetector.itemsAdded.length > 0 || changesDetector.itemsRemoved.length > 0) && (
                 <div className="p-2.5 rounded-lg bg-blue-50/80 border border-blue-200/80 space-y-1">
                   <div className="font-bold text-blue-900 flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 bg-blue-600 text-white rounded text-[10px]">Revisi Item</span>
-                    <span>Perubahan Daftar Barang:</span>
+                    <span className="px-1.5 py-0.2 bg-blue-600 text-white rounded text-[10px]">Item Revision</span>
+                    <span>Item List Changes:</span>
                   </div>
                   <ul className="list-disc list-inside text-blue-800 text-[11px] space-y-0.5 ml-1">
                     {changesDetector.itemsAdded.map((it, i) => (
                       <li key={`add-${i}`} className="text-emerald-700 font-medium">
-                        <strong>[Item Baru Ditambah]</strong>: {it}
+                        <strong>[Added Item]</strong>: {it}
                       </li>
                     ))}
                     {changesDetector.itemsRemoved.map((it, i) => (
                       <li key={`rem-${i}`} className="text-rose-700 font-medium">
-                        <strong>[Item Dihapus]</strong>: {it}
+                        <strong>[Removed Item]</strong>: {it}
                       </li>
                     ))}
                   </ul>
@@ -1107,8 +1107,8 @@ export default function ReviseForm({
               {changesDetector.qtyChanges.length > 0 && (
                 <div className="p-2.5 rounded-lg bg-emerald-50/80 border border-emerald-200/80 space-y-1">
                   <div className="font-bold text-emerald-900 flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[10px]">Revisi Qty</span>
-                    <span>Perubahan Kuantitas Pesanan:</span>
+                    <span className="px-1.5 py-0.2 bg-emerald-600 text-white rounded text-[10px]">Qty Revision</span>
+                    <span>Order Quantity Changes:</span>
                   </div>
                   <ul className="list-disc list-inside text-emerald-800 text-[11px] space-y-0.5 ml-1">
                     {changesDetector.qtyChanges.map((q, i) => (
@@ -1122,8 +1122,8 @@ export default function ReviseForm({
               {changesDetector.priceChanges.length > 0 && (
                 <div className="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 space-y-1">
                   <div className="font-bold text-amber-900 flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 bg-amber-600 text-white rounded text-[10px]">Revisi Harga</span>
-                    <span>Perubahan Harga Satuan:</span>
+                    <span className="px-1.5 py-0.2 bg-amber-600 text-white rounded text-[10px]">Price Revision</span>
+                    <span>Unit Price Changes:</span>
                   </div>
                   <ul className="list-disc list-inside text-amber-800 text-[11px] space-y-0.5 ml-1">
                     {changesDetector.priceChanges.map((p, i) => (
@@ -1137,8 +1137,8 @@ export default function ReviseForm({
               {changesDetector.otherChanges.length > 0 && (
                 <div className="p-2.5 rounded-lg bg-purple-50/80 border border-purple-200/80 space-y-1">
                   <div className="font-bold text-purple-900 flex items-center gap-1.5">
-                    <span className="px-1.5 py-0.2 bg-purple-600 text-white rounded text-[10px]">Revisi Data PO</span>
-                    <span>Perubahan Informasi Umum:</span>
+                    <span className="px-1.5 py-0.2 bg-purple-600 text-white rounded text-[10px]">PO Data Revision</span>
+                    <span>General Information Changes:</span>
                   </div>
                   <ul className="list-disc list-inside text-purple-800 text-[11px] space-y-0.5 ml-1">
                     {changesDetector.otherChanges.map((o, i) => (
@@ -1157,7 +1157,7 @@ export default function ReviseForm({
         <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-5 space-y-3">
           <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
             <History className="w-3.5 h-3.5 text-slate-500" />
-            Riwayat Revisi Sebelumnya ({previousRevisions.length} kali direvisi)
+            Previous Revision History ({previousRevisions.length} {previousRevisions.length === 1 ? "revision" : "revisions"})
           </h4>
           <div className="divide-y divide-slate-100 border rounded-xl overflow-hidden text-xs">
             {previousRevisions.map((rev, idx) => {
@@ -1173,7 +1173,7 @@ export default function ReviseForm({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded text-[11px]">
-                        {parsed?.revisionTag || `Revisi #${idx + 1}`}
+                        {parsed?.revisionTag || `Revision #${idx + 1}`}
                       </span>
                       <span className="font-semibold text-slate-800">{rev.userName}</span>
                     </div>
@@ -1203,7 +1203,7 @@ export default function ReviseForm({
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Batal &amp; Kembali ke PO
+          Cancel &amp; Back to PO
         </Link>
 
         <button
@@ -1214,12 +1214,12 @@ export default function ReviseForm({
           {submitting ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              Menyimpan Revisi...
+              Saving Revision...
             </>
           ) : (
             <>
               <Check className="w-4 h-4 stroke-[2.5]" />
-              Simpan &amp; Terapkan Revisi ({poNumber} {nextRevTag})
+              Save &amp; Apply Revision ({poNumber} {nextRevTag})
             </>
           )}
         </button>

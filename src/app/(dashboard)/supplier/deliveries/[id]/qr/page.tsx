@@ -64,7 +64,7 @@ export default async function DeliveryQRPage({
       <div className="print:hidden">
         <PageTitle
           title="Surat Jalan Digital & QR Code"
-          subtitle="Dokumen pengiriman resmi yang terintegrasi langsung dengan sistem PRMS"
+          subtitle="Dokumen pengiriman resmi yang terintegrasi langsung dengan sistem VELTO"
           breadcrumb={["Deliveries", "Surat Jalan Digital"]}
           action={<PrintButton autoPrint={autoPrint} />}
         />
@@ -92,10 +92,10 @@ export default async function DeliveryQRPage({
             />
           </div>
 
-          {/* Kop Tengah: Identitas Perusahaan & Sistem PRMS */}
+          {/* Kop Tengah: Identitas Perusahaan & Sistem VELTO */}
           <div className="text-center flex-1 space-y-0.5 px-2">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-[9px] font-extrabold tracking-widest text-slate-800 uppercase print:border-black print:bg-transparent">
-              <span>PRMS · PURCHASING &amp; RECEIVING MANAGEMENT SYSTEM</span>
+              <span>VELTO · PROCUREMENT &amp; RECEIVING MANAGEMENT SYSTEM</span>
             </div>
             <h1 className="text-base sm:text-lg font-black tracking-wider text-black uppercase leading-tight pt-0.5">
               PT. SAKAE RIKEN INDONESIA
@@ -111,12 +111,12 @@ export default async function DeliveryQRPage({
             </h2>
           </div>
 
-          {/* Kanan: Badge Sertifikasi Dokumen Resmi PRMS */}
+          {/* Kanan: Badge Sertifikasi Dokumen Resmi VELTO */}
           <div className="shrink-0 w-28 text-right space-y-1 pt-1">
             <div className="border-2 border-black p-1.5 bg-slate-50 text-[9px] font-mono text-center rounded print:rounded-none">
               <span className="font-extrabold block text-black text-[9.5px]">DOKUMEN SAH</span>
               <span className="text-slate-600 block text-[8px]">KODE FORM: FR-04</span>
-              <span className="text-[7.5px] text-blue-700 font-bold block pt-0.5">TERVERIFIKASI PRMS</span>
+              <span className="text-[7.5px] text-blue-700 font-bold block pt-0.5">TERVERIFIKASI VELTO</span>
             </div>
           </div>
         </div>
@@ -167,7 +167,7 @@ export default async function DeliveryQRPage({
 
             <div className="space-y-0.5 pt-0.5">
               <span className="text-gray-500 font-medium block text-[9px] uppercase tracking-wider">
-                No. Delivery PRMS:
+                No. Delivery VELTO:
               </span>
               <p className="font-mono font-bold text-slate-800">
                 {delivery.deliveryNumber}
@@ -207,7 +207,7 @@ export default async function DeliveryQRPage({
               {delivery.deliveryNumber}
             </p>
             <span className="text-[7.5px] text-gray-500 leading-tight">
-              Scan di PRMS Warehouse
+              Scan di VELTO Warehouse
             </span>
           </div>
         </div>
@@ -305,14 +305,14 @@ export default async function DeliveryQRPage({
               </div>
             </div>
 
-            {/* Kolom 3: Verifikasi Sistem PRMS */}
+            {/* Kolom 3: Verifikasi Sistem VELTO */}
             <div className="border border-black p-1.5 rounded print:rounded-none flex flex-col justify-between h-24 print:h-22 bg-slate-50 print:bg-transparent">
               <span className="font-bold text-blue-900 uppercase text-[9.5px] print:text-[8.5px]">
-                Diverifikasi Sistem (PRMS Digital)
+                Diverifikasi Sistem (VELTO Digital)
               </span>
               <div className="flex flex-col items-center justify-center space-y-0.5">
                 <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[8px] font-bold border border-emerald-300 print:border-black">
-                  ✓ TEREGISTRASI DI PRMS
+                  ✓ TEREGISTRASI DI VELTO
                 </span>
                 <span className="font-mono text-[7.5px] text-gray-500">
                   ID: {delivery.id.slice(0, 12)}...
@@ -324,10 +324,10 @@ export default async function DeliveryQRPage({
             </div>
           </div>
 
-          {/* ── 5. CATATAN KAKI RESMI PRMS ── */}
+          {/* ── 5. CATATAN KAKI RESMI VELTO ── */}
           <div className="pt-2 mt-2 border-t border-slate-200 print:border-black flex items-center justify-between text-[8.5px] print:text-[7.5px] text-gray-500">
             <span>
-              * Dokumen ini adalah <strong>Surat Jalan Pengiriman Digital</strong> resmi yang diterbitkan melalui sistem <strong>PRMS PT. Sakae Riken Indonesia</strong>.
+              * Dokumen ini adalah <strong>Surat Jalan Pengiriman Digital</strong> resmi yang diterbitkan melalui sistem <strong>VELTO PT. Sakae Riken Indonesia</strong>.
             </span>
             <span className="font-mono">
               Dicetak: {new Date().toLocaleString("id-ID")}

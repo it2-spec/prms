@@ -23,11 +23,11 @@ import type {
 type ActiveTab = "overview" | "prices" | "pipeline" | "audit";
 
 const PRESET_OPTIONS: { key: Exclude<DatePreset, "custom">; label: string }[] = [
-  { key: "30d", label: "30H" },
-  { key: "3m", label: "3B" },
-  { key: "6m", label: "6B" },
-  { key: "1y", label: "1T" },
-  { key: "all", label: "Semua" },
+  { key: "30d", label: "30D" },
+  { key: "3m", label: "3M" },
+  { key: "6m", label: "6M" },
+  { key: "1y", label: "1Y" },
+  { key: "all", label: "All" },
 ];
 
 const DEFAULT_FILTERS: PurchasingAnalyticsFilters = {
@@ -86,14 +86,14 @@ export function PurchasingBiDashboard({
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Gagal memuat data analitik purchasing");
+        throw new Error(body.error || "Failed to load purchasing analytics data");
       }
       const json = (await res.json()) as PurchasingAnalyticsResponse;
       setData(json);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       setErrorMsg(
-        err instanceof Error ? err.message : "Terjadi kesalahan saat memuat data",
+        err instanceof Error ? err.message : "An error occurred while loading data",
       );
     } finally {
       if (abortRef.current === controller) {
@@ -158,21 +158,21 @@ export function PurchasingBiDashboard({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card text-card-foreground p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold text-[#14213D]">
-              Dashboard Analitik Purchasing
+            <h1 className="text-xl font-bold text-foreground">
+              Purchasing Analytics Dashboard
             </h1>
             {loading && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#D97706]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                Memperbarui...
+                Updating...
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Analisis belanja supplier, kenaikan harga barang, dan performa pengiriman PO aktif
+          <p className="mt-1 text-xs text-muted-foreground">
+            Analyze supplier spend, item price trends, and active PO delivery performance
           </p>
         </div>
 
@@ -180,9 +180,9 @@ export function PurchasingBiDashboard({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#14213D] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1E2F54] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D] focus-visible:ring-offset-1"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
           >
-            <Download className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
+            <Download className="h-4 w-4 text-amber-500 dark:text-amber-600" aria-hidden="true" />
             Export Excel (.xlsx)
           </button>
         </div>
@@ -190,21 +190,21 @@ export function PurchasingBiDashboard({
 
       {/* Global Slicer Bar (Power BI Style) */}
       <section
-        aria-label="Filter Global Dashboard"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        aria-label="Global Dashboard Filters"
+        className="rounded-xl border border-border bg-card text-card-foreground p-4 shadow-sm"
       >
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           {/* Date Presets + Custom Range */}
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <span className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <Filter className="h-3 w-3" aria-hidden="true" />
-                Rentang Waktu
+                Date Range
               </span>
               <div
-                className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                className="inline-flex rounded-lg border border-border bg-muted p-0.5"
                 role="group"
-                aria-label="Preset rentang waktu"
+                aria-label="Date range presets"
               >
                 {PRESET_OPTIONS.map((opt) => {
                   const isActive = filters.preset === opt.key;
@@ -222,8 +222,8 @@ export function PurchasingBiDashboard({
                       }
                       className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                         isActive
-                          ? "bg-[#14213D] text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {opt.label}
@@ -237,9 +237,9 @@ export function PurchasingBiDashboard({
               <div>
                 <label
                   htmlFor="bi-date-from"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-muted-foreground"
                 >
-                  Dari Tanggal
+                  From Date
                 </label>
                 <input
                   id="bi-date-from"
@@ -253,15 +253,15 @@ export function PurchasingBiDashboard({
                       to: prev.preset === "custom" ? prev.to : data.meta.resolvedRange.to || "",
                     }))
                   }
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#14213D] focus:outline-none"
+                  className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-ring focus:outline-none"
                 />
               </div>
               <div>
                 <label
                   htmlFor="bi-date-to"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-muted-foreground"
                 >
-                  Sampai Tanggal
+                  To Date
                 </label>
                 <input
                   id="bi-date-to"
@@ -275,7 +275,7 @@ export function PurchasingBiDashboard({
                       to: e.target.value,
                     }))
                   }
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#14213D] focus:outline-none"
+                  className="rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-ring focus:outline-none"
                 />
               </div>
             </div>
@@ -284,13 +284,13 @@ export function PurchasingBiDashboard({
           {/* Currency, Supplier & Department Slicers */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:flex xl:items-end xl:gap-3">
             <div>
-              <span className="mb-1 block text-[11px] font-semibold text-slate-500">
-                Mata Uang
+              <span className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                Currency
               </span>
               <div
-                className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                className="inline-flex rounded-lg border border-border bg-muted p-0.5"
                 role="group"
-                aria-label="Filter mata uang"
+                aria-label="Currency filter"
               >
                 {(["IDR", "JPY", "USD"] as CurrencyCode[]).map((curr) => {
                   const isActive = filters.currency === curr;
@@ -307,7 +307,7 @@ export function PurchasingBiDashboard({
                       className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors ${
                         isActive
                           ? "bg-[#D97706] text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {curr}
@@ -320,7 +320,7 @@ export function PurchasingBiDashboard({
             <div className="min-w-44">
               <label
                 htmlFor="bi-supplier-select"
-                className="mb-1 block text-[11px] font-semibold text-slate-500"
+                className="mb-1 block text-[11px] font-semibold text-muted-foreground"
               >
                 Supplier
               </label>
@@ -330,9 +330,9 @@ export function PurchasingBiDashboard({
                 onChange={(e) =>
                   setFilters((prev) => ({ ...prev, supplierId: e.target.value }))
                 }
-                className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#14213D] focus:outline-none"
+                className="w-full cursor-pointer rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-ring focus:outline-none"
               >
-                <option value="">Semua Supplier ({data.meta.suppliers.length})</option>
+                <option value="">All Suppliers ({data.meta.suppliers.length})</option>
                 {data.meta.suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -344,9 +344,9 @@ export function PurchasingBiDashboard({
             <div className="min-w-44">
               <label
                 htmlFor="bi-dept-select"
-                className="mb-1 block text-[11px] font-semibold text-slate-500"
+                className="mb-1 block text-[11px] font-semibold text-muted-foreground"
               >
-                Departemen
+                Department
               </label>
               <select
                 id="bi-dept-select"
@@ -354,9 +354,9 @@ export function PurchasingBiDashboard({
                 onChange={(e) =>
                   setFilters((prev) => ({ ...prev, department: e.target.value }))
                 }
-                className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#14213D] focus:outline-none"
+                className="w-full cursor-pointer rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus:border-ring focus:outline-none"
               >
-                <option value="">Semua Departemen ({data.meta.departments.length})</option>
+                <option value="">All Departments ({data.meta.departments.length})</option>
                 {data.meta.departments.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -369,7 +369,7 @@ export function PurchasingBiDashboard({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset
@@ -380,13 +380,13 @@ export function PurchasingBiDashboard({
 
         {/* Active Cross-Filter Chips */}
         {(activeSupplierName || filters.department) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-xs">
-            <span className="font-medium text-slate-500">Filter Aktif:</span>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2.5 text-xs">
+            <span className="font-medium text-muted-foreground">Active Filters:</span>
             {activeSupplierName && (
               <button
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, supplierId: "" }))}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-900 hover:bg-amber-100"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
               >
                 Supplier: {activeSupplierName}
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -396,7 +396,7 @@ export function PurchasingBiDashboard({
               <button
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, department: "" }))}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-semibold text-blue-900 hover:bg-blue-100"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-blue-500/30 bg-blue-500/15 px-2.5 py-0.5 font-semibold text-blue-800 dark:text-blue-300 hover:bg-blue-500/25"
               >
                 Dept: {filters.department}
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -410,7 +410,7 @@ export function PurchasingBiDashboard({
       {errorMsg && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive"
         >
           <div className="flex items-center gap-2 font-medium">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -419,9 +419,9 @@ export function PurchasingBiDashboard({
           <button
             type="button"
             onClick={() => fetchAnalytics(filters)}
-            className="cursor-pointer rounded-md bg-red-700 px-3 py-1 font-semibold text-white hover:bg-red-800"
+            className="cursor-pointer rounded-md bg-destructive px-3 py-1 font-semibold text-white hover:bg-destructive/90"
           >
-            Coba Lagi
+            Try Again
           </button>
         </div>
       )}
@@ -429,15 +429,15 @@ export function PurchasingBiDashboard({
       {/* Power BI Multi-Tab Navigation */}
       <div
         role="tablist"
-        aria-label="Kategori Analitik Purchasing"
-        className="flex flex-wrap gap-2 border-b border-slate-200 pb-2"
+        aria-label="Purchasing Analytics Categories"
+        className="flex flex-wrap gap-2 border-b border-border pb-2"
       >
         {(
           [
-            { id: "overview", label: "Ringkasan & Belanja" },
-            { id: "prices", label: "Analisis Harga Barang" },
-            { id: "pipeline", label: "Performa Supplier & Pipeline" },
-            { id: "audit", label: "Rekap 12 Bulan & Audit PO" },
+            { id: "overview", label: "Overview & Spend" },
+            { id: "prices", label: "Item Price Analysis" },
+            { id: "pipeline", label: "Supplier Performance & Pipeline" },
+            { id: "audit", label: "12-Month Summary & PO Audit" },
           ] as const
         ).map((tab) => {
           const isSelected = activeTab === tab.id;
@@ -450,8 +450,8 @@ export function PurchasingBiDashboard({
               onClick={() => setActiveTab(tab.id)}
               className={`cursor-pointer rounded-lg px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
                 isSelected
-                  ? "bg-[#14213D] text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-card text-muted-foreground border border-border hover:bg-accent hover:text-foreground"
               }`}
             >
               {tab.label}

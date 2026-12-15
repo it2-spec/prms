@@ -175,11 +175,11 @@ export default function ReceivingTableClient({
             </div>
             <div>
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Total Baris Item
+                Total Line Items
               </p>
               <p className="text-lg font-bold text-slate-800">
                 {stats.totalLines.toLocaleString("id-ID")}{" "}
-                <span className="text-xs font-normal text-slate-400">item</span>
+                <span className="text-xs font-normal text-slate-400">items</span>
               </p>
             </div>
           </div>
@@ -192,7 +192,7 @@ export default function ReceivingTableClient({
             </div>
             <div>
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Total Qty Diterima
+                Total Qty Received
               </p>
               <p className="text-lg font-bold text-emerald-700">
                 {stats.totalQty.toLocaleString("id-ID")}
@@ -225,11 +225,11 @@ export default function ReceivingTableClient({
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Total Dokumen PO
+                  Total PO Documents
                 </p>
                 <p className="text-lg font-bold text-slate-900 font-mono">
                   {stats.uniquePOs}{" "}
-                  <span className="text-xs font-normal text-slate-400">PO Terkait</span>
+                  <span className="text-xs font-normal text-slate-400">Related POs</span>
                 </p>
               </div>
             </div>
@@ -243,12 +243,12 @@ export default function ReceivingTableClient({
             </div>
             <div>
               <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Supplier & Pengiriman
+                Suppliers &amp; Deliveries
               </p>
               <p className="text-lg font-bold text-slate-800">
                 {stats.uniqueSuppliers}{" "}
                 <span className="text-xs font-normal text-slate-400">
-                  vendor ({stats.uniqueDNs} Surat Jalan)
+                  vendors ({stats.uniqueDNs} Delivery Notes)
                 </span>
               </p>
             </div>
@@ -264,7 +264,7 @@ export default function ReceivingTableClient({
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
-              placeholder="Cari Code, Part Name, PO No, DN No, Supplier, User..."
+              placeholder="Search Code, Part Name, PO No, DN No, Supplier, User..."
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
               className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
@@ -290,7 +290,7 @@ export default function ReceivingTableClient({
                 onChange={(e) => handleMonthChange(e.target.value)}
                 className="bg-transparent text-slate-700 font-medium focus:outline-hidden cursor-pointer"
               >
-                <option value="all">Semua Periode</option>
+                <option value="all">All Periods</option>
                 {monthOptions.map((ym) => {
                   const [y, m] = ym.split("-");
                   const monthName = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("id-ID", {
@@ -314,7 +314,7 @@ export default function ReceivingTableClient({
                 onChange={(e) => handleSupplierChange(e.target.value)}
                 className="bg-transparent text-slate-700 font-medium focus:outline-hidden truncate cursor-pointer w-full"
               >
-                <option value="all">Semua Supplier</option>
+                <option value="all">All Suppliers</option>
                 {supplierOptions.map((spl) => (
                   <option key={spl} value={spl}>
                     {spl}
@@ -397,10 +397,10 @@ export default function ReceivingTableClient({
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Package className="w-9 h-9 stroke-1 text-slate-300" />
                       <p className="text-sm font-medium text-slate-600">
-                        Tidak ada data penerimaan barang yang cocok.
+                        No matching receiving records found.
                       </p>
                       <p className="text-xs text-slate-400">
-                        Coba ubah kata kunci pencarian atau sesuaikan filter periode.
+                        Try changing your search keywords or adjusting the period filter.
                       </p>
                     </div>
                   </td>
@@ -441,7 +441,7 @@ export default function ReceivingTableClient({
                           <Link
                             href={`/purchasing/purchase-orders/${row.poId}`}
                             className="hover:underline hover:text-blue-900"
-                            title="Buka Purchase Order"
+                            title="Open Purchase Order"
                           >
                             {row.poNumber}
                           </Link>
@@ -503,7 +503,7 @@ export default function ReceivingTableClient({
                         <Link
                           href={`/purchasing/receivings/${row.receivingId}`}
                           className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700 transition cursor-pointer"
-                          title="Lihat Dokumen Receiving Lengkap"
+                          title="View Full Receiving Document"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
@@ -519,7 +519,7 @@ export default function ReceivingTableClient({
               <tfoot className="bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300">
                 <tr>
                   <td colSpan={9} className="px-4 py-3 text-right uppercase tracking-wider text-slate-700">
-                    Grand Total ({filteredRows.length.toLocaleString("id-ID")} baris data):
+                    Grand Total ({filteredRows.length.toLocaleString("id-ID")} rows):
                   </td>
                   <td className="px-3 py-3 text-right font-mono font-bold text-emerald-700 border-r border-slate-300">
                     {stats.totalQty.toLocaleString("id-ID")}
@@ -544,7 +544,7 @@ export default function ReceivingTableClient({
         {/* PAGINATION CONTROLS */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-slate-50 border-t border-slate-200 text-xs">
           <div className="flex items-center gap-2 text-slate-500">
-            <span>Tampilkan</span>
+            <span>Show</span>
             <select
               value={pageSize}
               onChange={(e) => {
@@ -558,12 +558,12 @@ export default function ReceivingTableClient({
               <option value={50}>50</option>
               <option value={100}>100</option>
             </select>
-            <span>baris per halaman (dari total {filteredRows.length.toLocaleString("id-ID")})</span>
+            <span>rows per page (of {filteredRows.length.toLocaleString("id-ID")} total)</span>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="text-slate-600 font-medium">
-              Halaman {currentPage} dari {totalPages}
+              Page {currentPage} of {totalPages}
             </span>
             <div className="flex items-center gap-1">
               <button

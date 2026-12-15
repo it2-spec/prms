@@ -23,8 +23,8 @@ export default function MultiSelect({
   options,
   values,
   onChange,
-  placeholder = "Pilih departemen...",
-  searchPlaceholder = "Cari departemen...",
+  placeholder = "Select departments...",
+  searchPlaceholder = "Search departments...",
   disabled = false,
   name,
   className = "",
@@ -135,7 +135,7 @@ export default function MultiSelect({
                 onChange([]);
               }}
               className="p-0.5 hover:text-slate-700"
-              title="Hapus semua"
+              title="Clear all"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -153,7 +153,7 @@ export default function MultiSelect({
         <div className="absolute left-0 top-full z-50 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
           {filteredOptions.length === 0 ? (
             <div className="p-2 text-center text-slate-400 text-xs italic">
-              Tidak ada departemen yang cocok
+              No matching departments
             </div>
           ) : (
             filteredOptions.map((opt) => {

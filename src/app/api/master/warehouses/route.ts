@@ -26,12 +26,12 @@ export async function POST(req: NextRequest) {
     const { code, name, address } = body;
 
     if (!code || !name) {
-      return NextResponse.json({ error: "Kode & Nama Warehouse wajib diisi" }, { status: 400 });
+      return NextResponse.json({ error: "Warehouse Code & Name are required" }, { status: 400 });
     }
 
     const existing = await prisma.warehouse.findUnique({ where: { code: code.trim() } });
     if (existing) {
-      return NextResponse.json({ error: `Kode warehouse '${code}' sudah digunakan` }, { status: 400 });
+      return NextResponse.json({ error: `Warehouse code '${code}' is already in use` }, { status: 400 });
     }
 
     const warehouse = await prisma.warehouse.create({
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await writeAuditLog(user, "CREATE_WAREHOUSE", "Warehouse", warehouse.id, `Tambah Warehouse ${warehouse.code} - ${warehouse.name}`);
+    await writeAuditLog(user, "CREATE_WAREHOUSE", "Warehouse", warehouse.id, `Create Warehouse ${warehouse.code} - ${warehouse.name}`);
 
     return NextResponse.json(warehouse);
   } catch (err: any) {
@@ -61,7 +61,7 @@ export async function PUT(req: NextRequest) {
     const { id, code, name, address, isActive } = body;
 
     if (!id || !code || !name) {
-      return NextResponse.json({ error: "Data warehouse tidak lengkap" }, { status: 400 });
+      return NextResponse.json({ error: "Incomplete warehouse data" }, { status: 400 });
     }
 
     const updated = await prisma.warehouse.update({
@@ -94,7 +94,7 @@ export async function DELETE(req: NextRequest) {
 
     const warehouse = await prisma.warehouse.findUnique({ where: { id } });
     if (!warehouse) {
-      return NextResponse.json({ error: "Warehouse tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Warehouse not found" }, { status: 404 });
     }
 
     // Cek relasi data sebelum menghapus
@@ -150,13 +150,13 @@ export async function DELETE(req: NextRequest) {
     const totalRelations = purchaseOrders.length + receivings.length + users.length;
     if (totalRelations > 0) {
       const relations: string[] = [];
-      if (purchaseOrders.length > 0) relations.push(`${purchaseOrders.length} Purchase Order`);
-      if (receivings.length > 0) relations.push(`${receivings.length} Penerimaan (Receiving)`);
-      if (users.length > 0) relations.push(`${users.length} Akun Pengguna`);
+      if (purchaseOrders.length > 0) relations.push(`${purchaseOrders.length} Purchase Order(s)`);
+      if (receivings.length > 0) relations.push(`${receivings.length} Receiving(s)`);
+      if (users.length > 0) relations.push(`${users.length} User Account(s)`);
 
       return NextResponse.json(
         {
-          error: `Warehouse '${warehouse.name}' tidak dapat dihapus karena masih terhubung dengan ${relations.join(", ")}. Anda dapat menonaktifkan statusnya agar tidak digunakan lagi.`,
+          error: `Warehouse '${warehouse.name}' cannot be deleted because it is still linked to ${relations.join(", ")}. You can deactivate its status instead.`,
           transactions: {
             purchaseOrders,
             receivings,
@@ -168,10 +168,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     const deleted = await prisma.warehouse.delete({ where: { id } });
-    await writeAuditLog(user, "DELETE_WAREHOUSE", "Warehouse", id, `Hapus Warehouse ${deleted.code}`);
+    await writeAuditLog(user, "DELETE_WAREHOUSE", "Warehouse", id, `Delete Warehouse ${deleted.code}`);
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Gagal menghapus warehouse" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to delete warehouse" }, { status: 500 });
   }
 }

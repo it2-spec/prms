@@ -238,7 +238,7 @@ export default async function PurchaseOrderList({
       ? "Review and authorize final approval (L2) for Purchase Orders verified by Purchasing Manager"
       : userApprovalLevel === 1
       ? "Review and authorize Manager approval (L1) for Purchase Orders submitted by Purchasing staff"
-      : "Kelola dan monitor seluruh Purchase Order & progres penerimaan fisik";
+      : "Manage and monitor all Purchase Orders and physical receiving progress";
 
   return (
     <div className="space-y-5">
@@ -265,7 +265,7 @@ export default async function PurchaseOrderList({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 border border-indigo-200/80 rounded-xl shadow-xs transition-colors"
               >
                 <Search className="w-3.5 h-3.5 text-indigo-600" />
-                Rekonsiliasi & Input Incoming
+                Reconcile &amp; Record Incoming
               </Link>
               <UploadPoExcelModal />
               <Link
@@ -280,7 +280,7 @@ export default async function PurchaseOrderList({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Buat PO Baru
+                Create New PO
               </Link>
             </div>
           ) : undefined
@@ -291,7 +291,7 @@ export default async function PurchaseOrderList({
         fallback={
           <div className="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
             <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mb-2"></div>
-            <p className="text-xs font-medium">Memuat data Purchase Order...</p>
+            <p className="text-xs font-medium">Loading Purchase Order data...</p>
           </div>
         }
       >

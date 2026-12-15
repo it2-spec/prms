@@ -136,7 +136,7 @@ export default function SuppliersPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal menyimpan supplier");
+      if (!res.ok) throw new Error(data.error || "Failed to save supplier");
 
       setShowModal(false);
       loadSuppliers();
@@ -172,7 +172,7 @@ export default function SuppliersPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setDeleteError(data.error || "Gagal menghapus supplier");
+        setDeleteError(data.error || "Failed to delete supplier");
         if (data.transactions) {
           setDeleteLinkedTx(data.transactions);
         }
@@ -180,13 +180,13 @@ export default function SuppliersPage() {
         return;
       }
 
-      setToastSuccess(`Supplier ${deleteTarget.name} berhasil dihapus.`);
+      setToastSuccess(`Supplier ${deleteTarget.name} deleted successfully.`);
       setTimeout(() => setToastSuccess(null), 5000);
       setDeleteTarget(null);
       setDeleteLinkedTx(null);
       loadSuppliers();
     } catch (e: any) {
-      setDeleteError(e?.message || "Terjadi kesalahan saat menghapus supplier");
+      setDeleteError(e?.message || "An error occurred while deleting the supplier");
     } finally {
       setDeleting(false);
     }
@@ -201,13 +201,13 @@ export default function SuppliersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...deleteTarget, isActive: false }),
       });
-      setToastSuccess(`Status supplier ${deleteTarget.name} berhasil diubah menjadi Non-Aktif.`);
+      setToastSuccess(`Supplier ${deleteTarget.name} status changed to Inactive.`);
       setTimeout(() => setToastSuccess(null), 5000);
       setDeleteTarget(null);
       setDeleteLinkedTx(null);
       loadSuppliers();
     } catch (e: any) {
-      setDeleteError(e?.message || "Gagal menonaktifkan supplier");
+      setDeleteError(e?.message || "Failed to deactivate supplier");
     } finally {
       setDeleting(false);
     }
@@ -223,12 +223,12 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-4">
       <PageTitle
-        title="Master Supplier"
-        subtitle="Kelola master data pemasok & vendor"
-        breadcrumb={["Master Data", "Supplier"]}
+        title="Master Suppliers"
+        subtitle="Manage supplier & vendor master data"
+        breadcrumb={["Master Data", "Suppliers"]}
         action={
           <Button onClick={handleOpenCreate} variant="primary" className="gap-2">
-            <Plus className="w-4 h-4" /> Tambah Supplier
+            <Plus className="w-4 h-4" /> Add Supplier
           </Button>
         }
       />
@@ -255,14 +255,14 @@ export default function SuppliersPage() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari kode, nama, atau contact person..."
+              placeholder="Search code, name, or contact person..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <span className="text-xs text-slate-500 font-medium">
-            Total: {filteredSuppliers.length} Supplier
+            Total: {filteredSuppliers.length} Suppliers
           </span>
         </div>
 
@@ -270,26 +270,26 @@ export default function SuppliersPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider font-semibold">
               <tr>
-                <th className="px-4 py-3">Kode</th>
-                <th className="px-4 py-3">Nama Supplier</th>
-                <th className="px-4 py-3">Mata Uang</th>
-                <th className="px-4 py-3">Kontak & Telepon</th>
-                <th className="px-4 py-3">Alamat</th>
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Supplier Name</th>
+                <th className="px-4 py-3">Currency</th>
+                <th className="px-4 py-3">Contact &amp; Phone</th>
+                <th className="px-4 py-3">Address</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Aksi</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    Memuat data supplier...
+                    Loading suppliers...
                   </td>
                 </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    Tidak ada supplier ditemukan.
+                    No suppliers found.
                   </td>
                 </tr>
               ) : (
@@ -311,7 +311,7 @@ export default function SuppliersPage() {
                     </td>
                     <td className="px-4 py-3">
                       <Badge color={sup.isActive ? "green" : "red"}>
-                        {sup.isActive ? "Aktif" : "Non-Aktif"}
+                        {sup.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -319,7 +319,7 @@ export default function SuppliersPage() {
                         <button
                           onClick={() => handleToggleStatus(sup)}
                           className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-                          title={sup.isActive ? "Nonaktifkan Supplier" : "Aktifkan Supplier"}
+                          title={sup.isActive ? "Deactivate Supplier" : "Activate Supplier"}
                         >
                           {sup.isActive ? (
                             <XCircle className="w-4 h-4 text-amber-500" />
@@ -340,7 +340,7 @@ export default function SuppliersPage() {
                             setDeleteError(null);
                           }}
                           className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-                          title="Hapus Supplier"
+                          title="Delete Supplier"
                         >
                           <Trash2 className="w-4 h-4 text-rose-600" />
                         </button>
@@ -359,7 +359,7 @@ export default function SuppliersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
             <h3 className="text-lg font-bold text-slate-900">
-              {editingSup ? "Edit Supplier" : "Tambah Supplier Baru"}
+              {editingSup ? "Edit Supplier" : "Add New Supplier"}
             </h3>
 
             {error && (
@@ -371,7 +371,7 @@ export default function SuppliersPage() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Supplier *
+                  Supplier Name *
                 </label>
                 <input
                   type="text"
@@ -390,14 +390,14 @@ export default function SuppliersPage() {
                       setFormData({ ...formData, name: nextName });
                     }
                   }}
-                  placeholder="Contoh: PT. Shinanoa Indonesia"
+                  placeholder="e.g., PT. Shinanoa Indonesia"
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kode Supplier * <span className="font-normal text-slate-400">(otomatis dari nama, bisa diedit)</span>
+                  Supplier Code * <span className="font-normal text-slate-400">(auto-generated from name, editable)</span>
                 </label>
                 <input
                   type="text"
@@ -407,22 +407,22 @@ export default function SuppliersPage() {
                     setCodeManuallyEdited(true);
                     setFormData({ ...formData, code: e.target.value });
                   }}
-                  placeholder="Contoh: Shinanoa / MCI / DNT"
+                  placeholder="e.g., Shinanoa / MCI / DNT"
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Mata Uang Default *
+                  Default Currency *
                 </label>
                 <select
                   value={formData.currency}
                   onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
                 >
-                  <option value="IDR">IDR - Rupiah Indonesia (Rp)</option>
-                  <option value="JPY">JPY - Yen Jepang (¥)</option>
+                  <option value="IDR">IDR - Indonesian Rupiah (Rp)</option>
+                  <option value="JPY">JPY - Japanese Yen (¥)</option>
                   <option value="USD">USD - US Dollar ($)</option>
                 </select>
               </div>
@@ -436,12 +436,12 @@ export default function SuppliersPage() {
                     type="text"
                     value={formData.contactPerson}
                     onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                    placeholder="Nama PIC..."
+                    placeholder="PIC name..."
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Telepon</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
                   <input
                     type="text"
                     value={formData.phone}
@@ -464,11 +464,11 @@ export default function SuppliersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Alamat</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Address</label>
                 <textarea
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  placeholder="Alamat lengkap supplier..."
+                  placeholder="Full supplier address..."
                   rows={2}
                   className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
@@ -481,10 +481,10 @@ export default function SuppliersPage() {
                   onClick={() => setShowModal(false)}
                   disabled={saving}
                 >
-                  Batal
+                  Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={saving}>
-                  {saving ? "Menyimpan..." : "Simpan Supplier"}
+                  {saving ? "Saving..." : "Save Supplier"}
                 </Button>
               </div>
             </form>
@@ -501,23 +501,23 @@ export default function SuppliersPage() {
                 <AlertTriangle className="h-6 w-6" />
               </div>
               <div className="flex-1">
-                <h3 className="text-base font-bold text-slate-900">Hapus Master Supplier?</h3>
+                <h3 className="text-base font-bold text-slate-900">Delete Master Supplier?</h3>
                 <p className="mt-1 text-xs text-slate-600">
-                  Anda akan menghapus data pemasok berikut dari database master.
+                  You are about to delete the following supplier from the master database.
                 </p>
               </div>
             </div>
 
-            {/* Rincian Supplier Card */}
+            {/* Supplier Details Card */}
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-2 text-xs">
               <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                <span className="text-slate-500 font-medium">Kode Supplier</span>
+                <span className="text-slate-500 font-medium">Supplier Code</span>
                 <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
                   {deleteTarget.code}
                 </span>
               </div>
               <div className="flex justify-between items-start pb-2 border-b border-slate-200">
-                <span className="text-slate-500 font-medium">Nama Perusahaan</span>
+                <span className="text-slate-500 font-medium">Company Name</span>
                 <span className="font-semibold text-slate-800 text-right max-w-[240px]">
                   {deleteTarget.name}
                 </span>
@@ -530,26 +530,26 @@ export default function SuppliersPage() {
               )}
               {deleteTarget.phone && (
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Telepon</span>
+                  <span className="text-slate-500 font-medium">Phone</span>
                   <span className="font-mono text-slate-700">{deleteTarget.phone}</span>
                 </div>
               )}
             </div>
 
-            {/* Alert Peringatan Umum */}
+            {/* General Warning Alert */}
             {!deleteLinkedTx && (
               <div className="rounded-xl bg-amber-50/80 p-3 text-xs text-amber-900 border border-amber-200/80 leading-relaxed">
                 <div className="font-semibold text-amber-950 mb-0.5 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>Proteksi Integritas Data</span>
+                  <span>Data Integrity Protection</span>
                 </div>
                 <p className="text-[11px] text-amber-900/90">
-                  Supplier yang sudah memiliki riwayat Purchase Order (PO), Pengiriman, atau Akun Pengguna tidak dapat dihapus permanen demi keamanan arsip pengadaan. Disarankan untuk <strong>menonaktifkannya</strong> saja.
+                  Suppliers with Purchase Order (PO), Delivery, or User Account history cannot be permanently deleted to protect procurement records. We recommend <strong>deactivating</strong> the supplier instead.
                 </p>
               </div>
             )}
 
-            {/* Error Alert jika delete gagal */}
+            {/* Error Alert if delete fails */}
             {deleteError && (
               <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800 border border-rose-200 leading-relaxed flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -557,16 +557,16 @@ export default function SuppliersPage() {
               </div>
             )}
 
-            {/* Daftar Transaksi PO yang Terikat (LENGKAP DENGAN HREF KLIK LANGSUNG) */}
+            {/* Linked PO Transactions */}
             {deleteLinkedTx?.purchaseOrders && deleteLinkedTx.purchaseOrders.length > 0 && (
               <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs text-blue-950 flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-blue-600" />
-                    Terhubung ke {deleteLinkedTx.purchaseOrders.length} Purchase Order:
+                    Linked to {deleteLinkedTx.purchaseOrders.length} Purchase Order(s):
                   </span>
                   <span className="text-[10px] text-blue-700 font-semibold bg-white px-2 py-0.5 rounded border border-blue-200">
-                    Klik No PO untuk buka
+                    Click PO No. to open
                   </span>
                 </div>
 
@@ -578,7 +578,7 @@ export default function SuppliersPage() {
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-blue-200/80 hover:border-blue-400 hover:bg-blue-50/80 transition-all text-xs group shadow-2xs"
-                      title={`Buka ${po.poNumber} di tab baru`}
+                      title={`Open ${po.poNumber} in a new tab`}
                     >
                       <div className="flex items-center gap-1.5 font-mono font-bold text-blue-600 group-hover:underline">
                         <span>{po.poNumber}</span>
@@ -591,27 +591,27 @@ export default function SuppliersPage() {
 
                 <div className="rounded-lg bg-white/80 p-2.5 border border-blue-200/60 text-[11px] text-slate-600 space-y-1">
                   <p className="font-semibold text-blue-950 flex items-center gap-1">
-                    💡 <span>Cara Hapus Supplier Ini:</span>
+                    💡 <span>How to Delete This Supplier:</span>
                   </p>
                   <p className="leading-snug">
-                    Klik tautan nomor PO di atas untuk membuka transaksi tersebut. Jika status PO masih <strong>DRAFT</strong> atau <strong>CANCELLED</strong>, Anda dapat menghapus PO tersebut terlebih dahulu.
+                    Click a PO number link above to open that transaction. If the PO is still in <strong>DRAFT</strong> or <strong>CANCELLED</strong> status, you can delete that PO first.
                   </p>
                 </div>
               </div>
             )}
 
-            {/* Akun Pengguna / Pengiriman Terkait (jika ada) */}
+            {/* Linked User Accounts / Deliveries */}
             {((deleteLinkedTx?.users && deleteLinkedTx.users.length > 0) ||
               (deleteLinkedTx?.deliveries && deleteLinkedTx.deliveries.length > 0)) && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5 text-slate-700">
                 {deleteLinkedTx.users && deleteLinkedTx.users.length > 0 && (
                   <p className="text-[11px]">
-                    👤 Terhubung dengan akun login supplier: <strong>{deleteLinkedTx.users.map(u => u.username).join(", ")}</strong> (hapus akun di menu Account Management terlebih dahulu).
+                    👤 Linked to supplier login account(s): <strong>{deleteLinkedTx.users.map(u => u.username).join(", ")}</strong> (remove the account in Account Management first).
                   </p>
                 )}
                 {deleteLinkedTx.deliveries && deleteLinkedTx.deliveries.length > 0 && (
                   <p className="text-[11px]">
-                    📦 Tercatat dalam {deleteLinkedTx.deliveries.length} Surat Jalan Delivery di sistem.
+                    📦 Recorded in {deleteLinkedTx.deliveries.length} Delivery Note(s) in the system.
                   </p>
                 )}
               </div>
@@ -625,10 +625,10 @@ export default function SuppliersPage() {
                   disabled={deleting}
                   onClick={handleDeactivateFromModal}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-600 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                  title="Ubah status supplier menjadi Non-Aktif tanpa menghapus histori transaksi"
+                  title="Set supplier status to Inactive without deleting transaction history"
                 >
                   <XCircle className="w-4 h-4" />
-                  <span>Nonaktifkan Supplier Saja</span>
+                  <span>Deactivate Supplier Only</span>
                 </button>
               ) : <div />}
 
@@ -643,7 +643,7 @@ export default function SuppliersPage() {
                     setDeleteLinkedTx(null);
                   }}
                 >
-                  {deleteLinkedTx ? "Tutup" : "Batal"}
+                  {deleteLinkedTx ? "Close" : "Cancel"}
                 </Button>
                 <button
                   type="button"
@@ -654,12 +654,12 @@ export default function SuppliersPage() {
                   {deleting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Memproses...</span>
+                      <span>Processing...</span>
                     </>
                   ) : (
                     <>
                       <Trash2 className="h-4 w-4" />
-                      <span>{deleteLinkedTx ? "Coba Hapus Lagi" : "Ya, Hapus Supplier"}</span>
+                      <span>{deleteLinkedTx ? "Retry Delete" : "Yes, Delete Supplier"}</span>
                     </>
                   )}
                 </button>

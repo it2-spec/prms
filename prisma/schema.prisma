@@ -101,6 +101,10 @@ model User {
   approvalLevel Int      @default(0) // 0=none, 1=Manager Purchasing, 2=Presdir
   departments    String[]   @default([]) // Daftar sub-departemen yang dibawahi user (e.g. Molding, Plating)
   signatureImage String? @db.Text // Base64 image atau URL scan tanda tangan
+  mfaEnabled       Boolean  @default(false)
+  mfaRequired      Boolean  @default(false)
+  mfaSecret        String?  @db.Text
+  mfaRecoveryCodes String[] @default([])
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -117,6 +121,7 @@ model User {
   pushSubscriptions PushSubscription[]
   stockOutgoings   StockOutgoing[]
   initialStocksCreated ItemInitialStock[] @relation("InitialStockCreatedBy")
+  uploadedPoQuotations PurchaseOrderQuotation[] @relation("POQuotationUploadedBy")
 }
 
 model Supplier {
@@ -128,6 +133,7 @@ model Supplier {
   email         String?
   contactPerson String?
   currency      String   @default("IDR") // IDR, JPY, USD
+  stampImage    String?  @db.Text // Gambar Base64 cap perusahaan supplier (default)
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
 
@@ -321,12 +327,14 @@ model PurchaseOrder {
   supplierAcceptedAt        DateTime?        // Waktu supplier menerima & tanda tangan PO
   supplierAcceptedByName    String?          // Nama penanda tangan pihak supplier
   supplierAcceptedSignature String?          @db.Text // Gambar Base64 / URL tanda tangan supplier
+  supplierAcceptedStamp     String?          @db.Text // Gambar Base64 cap perusahaan supplier saat konfirmasi PO
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
   details    PurchaseOrderDetail[]
   deliveries Delivery[]
   receivings Receiving[]
+  quotations PurchaseOrderQuotation[]
 
   @@index([status])
   @@index([poNumber])
@@ -361,6 +369,28 @@ model PurchaseOrderDetail {
   @@index([purchaseOrderId])
   @@index([itemId])
   @@index([purchaseRequestDetailId])
+}
+
+// Lampiran Quotation Pembanding untuk Purchase Order (internal Purchasing & Approver L1/L2)
+model PurchaseOrderQuotation {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  vendorName      String
+  quotationNumber String?
+  totalAmount     Decimal?      @db.Decimal(15, 2)
+  currency        String        @default("IDR")
+  isSelected      Boolean       @default(false)
+  notes           String?
+  fileName        String
+  filePath        String
+  mimeType        String
+  fileSize        Int
+  uploadedById    String?
+  uploadedBy      User?         @relation("POQuotationUploadedBy", fields: [uploadedById], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@index([purchaseOrderId])
 }
 
 model Delivery {

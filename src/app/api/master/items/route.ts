@@ -14,18 +14,22 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const scopeParam = searchParams.get("scope"); // "PRODUCTION" | "INDIRECT" | "GENERAL"
     const departmentParam = searchParams.get("department")?.trim(); // e.g. "Molding", "Painting 1", "Painting 2", "Plating"
+    const strictDepartment = searchParams.get("strictDepartment") === "true";
+    const includeSuppliers = searchParams.get("includeSuppliers") === "true";
 
     const where: any = { isActive: true };
 
     if (departmentParam) {
       where.AND = [
         ...(where.AND || []),
-        {
-          OR: [
-            { departments: { has: departmentParam } },
-            { departments: { isEmpty: true } },
-          ],
-        },
+        strictDepartment
+          ? { departments: { has: departmentParam } }
+          : {
+              OR: [
+                { departments: { has: departmentParam } },
+                { departments: { isEmpty: true } },
+              ],
+            },
       ];
     }
 
@@ -62,6 +66,125 @@ export async function GET(req: NextRequest) {
     });
 
     const isPurchasing = user.role === "PURCHASING";
+
+    type ItemSupplierSummary = {
+      supplierId: string;
+      code: string;
+      name: string;
+      poCount: number;
+      lastUnitPrice: number | null;
+      currency: "IDR" | "JPY" | "USD";
+      lastPoDate: string | null;
+      lastPoNumber: string | null;
+      isManualLink: boolean;
+    };
+
+    const suppliersByItem = new Map<string, ItemSupplierSummary[]>();
+
+    if (includeSuppliers && isPurchasing && items.length > 0) {
+      const itemIds = items.map((i) => i.id);
+
+      const [manualLinks, poStats] = await Promise.all([
+        prisma.supplierItemQuality.findMany({
+          where: { itemId: { in: itemIds } },
+          include: {
+            supplier: { select: { id: true, code: true, name: true } },
+          },
+        }),
+        prisma.$queryRaw<
+          Array<{
+            itemId: string;
+            supplierId: string;
+            supplierCode: string;
+            supplierName: string;
+            poCount: number;
+            lastPoDate: Date | null;
+            lastUnitPrice: number | null;
+            lastPoNumber: string | null;
+            currency: string | null;
+          }>
+        >`
+          SELECT
+            pod."itemId"                                                            AS "itemId",
+            po."supplierId"                                                        AS "supplierId",
+            s.code                                                                 AS "supplierCode",
+            s.name                                                                 AS "supplierName",
+            COUNT(DISTINCT po.id)::int                                             AS "poCount",
+            MAX(po."poDate")                                                       AS "lastPoDate",
+            (ARRAY_AGG(pod."unitPrice" ORDER BY po."poDate" DESC, po."createdAt" DESC))[1]::double precision AS "lastUnitPrice",
+            (ARRAY_AGG(po."poNumber"  ORDER BY po."poDate" DESC, po."createdAt" DESC))[1]                    AS "lastPoNumber",
+            (ARRAY_AGG(po.currency    ORDER BY po."poDate" DESC, po."createdAt" DESC))[1]                    AS "currency"
+          FROM "PurchaseOrderDetail" pod
+          INNER JOIN "PurchaseOrder" po ON po.id = pod."purchaseOrderId"
+          INNER JOIN "Supplier" s       ON s.id = po."supplierId"
+          WHERE po.status::text <> 'CANCELLED'
+            AND pod."itemId" = ANY(${itemIds}::text[])
+          GROUP BY pod."itemId", po."supplierId", s.code, s.name
+        `,
+      ]);
+
+      const mapPerItem = new Map<string, Map<string, ItemSupplierSummary>>();
+
+      for (const row of poStats) {
+        let supMap = mapPerItem.get(row.itemId);
+        if (!supMap) {
+          supMap = new Map();
+          mapPerItem.set(row.itemId, supMap);
+        }
+        const curCode = (row.currency || "IDR").toUpperCase();
+        const normalizedCur: "IDR" | "JPY" | "USD" =
+          curCode === "JPY" ? "JPY" : curCode === "USD" ? "USD" : "IDR";
+        supMap.set(row.supplierId, {
+          supplierId: row.supplierId,
+          code: row.supplierCode,
+          name: row.supplierName,
+          poCount: Number(row.poCount) || 0,
+          lastUnitPrice: row.lastUnitPrice != null ? Number(row.lastUnitPrice) : null,
+          currency: normalizedCur,
+          lastPoDate: row.lastPoDate ? new Date(row.lastPoDate).toISOString() : null,
+          lastPoNumber: row.lastPoNumber ?? null,
+          isManualLink: false,
+        });
+      }
+
+      for (const link of manualLinks) {
+        let supMap = mapPerItem.get(link.itemId);
+        if (!supMap) {
+          supMap = new Map();
+          mapPerItem.set(link.itemId, supMap);
+        }
+        const existing = supMap.get(link.supplierId);
+        const manualPrice = Number(link.unitPrice);
+        if (existing) {
+          existing.isManualLink = true;
+          if (existing.lastUnitPrice == null && manualPrice > 0) {
+            existing.lastUnitPrice = manualPrice;
+          }
+        } else {
+          supMap.set(link.supplierId, {
+            supplierId: link.supplier.id,
+            code: link.supplier.code,
+            name: link.supplier.name,
+            poCount: 0,
+            lastUnitPrice: manualPrice > 0 ? manualPrice : null,
+            currency: "IDR",
+            lastPoDate: null,
+            lastPoNumber: null,
+            isManualLink: true,
+          });
+        }
+      }
+
+      for (const [itemId, supMap] of mapPerItem.entries()) {
+        suppliersByItem.set(
+          itemId,
+          Array.from(supMap.values()).sort(
+            (a, b) => b.poCount - a.poCount || a.name.localeCompare(b.name)
+          )
+        );
+      }
+    }
+
     const sanitizedItems = items.map((item) => {
       if (!isPurchasing) {
         return {
@@ -69,7 +192,9 @@ export async function GET(req: NextRequest) {
           lastUnitPrice: null,
         };
       }
-      return item;
+      return includeSuppliers
+        ? { ...item, suppliers: suppliersByItem.get(item.id) ?? [] }
+        : item;
     });
 
     return NextResponse.json(sanitizedItems);
@@ -91,12 +216,12 @@ export async function POST(req: NextRequest) {
     const { code, paintingCode, name, unit, packageUnit, packageSize, lastUnitPrice, description, departmentScope, departments } = body;
 
     if (!code || !name) {
-      return NextResponse.json({ error: "Kode & Nama Item wajib diisi" }, { status: 400 });
+      return NextResponse.json({ error: "Item Code & Name are required" }, { status: 400 });
     }
 
     const existing = await prisma.item.findUnique({ where: { code: code.trim() } });
     if (existing) {
-      return NextResponse.json({ error: `Kode item '${code}' sudah digunakan` }, { status: 400 });
+      return NextResponse.json({ error: `Item code '${code}' is already in use` }, { status: 400 });
     }
 
     const item = await prisma.item.create({
@@ -121,12 +246,12 @@ export async function POST(req: NextRequest) {
           itemId: item.id,
           oldUnitPrice: null,
           newUnitPrice: Number(item.lastUnitPrice),
-          source: `Input Manual Awal (${user.name})`,
+          source: `Initial Manual Entry (${user.name})`,
         },
       });
     }
 
-    await writeAuditLog(user, "CREATE_ITEM", "Item", item.id, `Tambah Item ${item.code} - ${item.name}`);
+    await writeAuditLog(user, "CREATE_ITEM", "Item", item.id, `Create Item ${item.code} - ${item.name}`);
 
     return NextResponse.json(item);
   } catch (err: any) {
@@ -144,12 +269,12 @@ export async function PUT(req: NextRequest) {
     const { id, code, paintingCode, name, unit, packageUnit, packageSize, lastUnitPrice, description, isActive, departmentScope, departments } = body;
 
     if (!id || !code || !name) {
-      return NextResponse.json({ error: "Data item tidak lengkap" }, { status: 400 });
+      return NextResponse.json({ error: "Incomplete item data" }, { status: 400 });
     }
 
     const currentItem = await prisma.item.findUnique({ where: { id } });
     if (!currentItem) {
-      return NextResponse.json({ error: "Item tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
     }
 
     const oldPrice = currentItem.lastUnitPrice ? Number(currentItem.lastUnitPrice) : null;
@@ -249,7 +374,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     if (!item) {
-      return NextResponse.json({ error: "Item tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
     }
 
     const linkedPos = item.poDetails.map((pd) => ({
@@ -282,7 +407,7 @@ export async function DELETE(req: NextRequest) {
     if (hasRealTransactions) {
       return NextResponse.json(
         {
-          error: `Item "${item.code} — ${item.name}" tidak dapat dihapus karena masih tercatat dalam riwayat transaksi aktif.`,
+          error: `Item "${item.code} — ${item.name}" cannot be deleted because it is still referenced in active transaction history.`,
           transactions: {
             purchaseOrders: linkedPos,
             deliveries: linkedDeliveries,
@@ -299,10 +424,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     const deleted = await prisma.item.delete({ where: { id } });
-    await writeAuditLog(user, "DELETE_ITEM", "Item", id, `Hapus Item ${deleted.code} - ${deleted.name}`);
+    await writeAuditLog(user, "DELETE_ITEM", "Item", id, `Delete Item ${deleted.code} - ${deleted.name}`);
 
-    return NextResponse.json({ success: true, message: `Item ${deleted.code} berhasil dihapus` });
+    return NextResponse.json({ success: true, message: `Item ${deleted.code} deleted successfully` });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Gagal menghapus item" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to delete item" }, { status: 500 });
   }
 }

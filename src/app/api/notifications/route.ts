@@ -2,6 +2,28 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+function buildNotificationWhere(user: {
+  id: string;
+  role: string;
+  approvalLevel?: number;
+}) {
+  const whereClause: any = { userId: user.id };
+
+  // Strict notification policy:
+  // - Purchasing L1 Manager ONLY receives NEW_PO awaiting L1 signature
+  // - Purchasing L2 Presdir ONLY receives PO_APPROVED_L1 awaiting L2 signature
+  // - Dept Approver (Supervisor) ONLY receives PR_PENDING_APPROVAL for their department
+  if (user.role === "PURCHASING" && user.approvalLevel === 1) {
+    whereClause.type = "NEW_PO";
+  } else if (user.role === "PURCHASING" && user.approvalLevel === 2) {
+    whereClause.type = "PO_APPROVED_L1";
+  } else if (user.role === "DEPT_APPROVER") {
+    whereClause.type = "PR_PENDING_APPROVAL";
+  }
+
+  return whereClause;
+}
+
 export async function GET() {
   try {
     const { user } = await getSessionUser();
@@ -9,17 +31,7 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const whereClause: any = { userId: user.id };
-
-    // Strict notification policy for Executives:
-    // L1 Manager ONLY receives notifications for POs awaiting L1 signature
-    if (user.approvalLevel === 1) {
-      whereClause.type = "NEW_PO";
-    }
-    // L2 Presdir ONLY receives notifications for POs awaiting L2 signature
-    else if (user.approvalLevel === 2) {
-      whereClause.type = "PO_APPROVED_L1";
-    }
+    const whereClause = buildNotificationWhere(user);
 
     const [unreadCount, notifications] = await Promise.all([
       prisma.notification.count({
@@ -62,9 +74,10 @@ export async function PATCH(request: Request) {
     const { id, markAllRead } = body;
 
     if (markAllRead) {
+      const whereClause = buildNotificationWhere(user);
       await prisma.notification.updateMany({
         where: {
-          userId: user.id,
+          ...whereClause,
           isRead: false,
         },
         data: {

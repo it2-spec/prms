@@ -14,7 +14,14 @@ export function formatDateOnly(d: Date | string | null | undefined): string {
   return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(d));
 }
 
-export { formatMoney, formatCompactRupiah, resolvePoCurrency } from "@/lib/format";
+export {
+  formatMoney,
+  formatCompactRupiah,
+  resolvePoCurrency,
+  formatAccountingNumber,
+  formatAccountingInputValue,
+  parseAccountingInput,
+} from "@/lib/format";
 export type { CurrencyInfo } from "@/lib/format";
 
 export function toRomanMonth(month: number): string {
@@ -146,14 +153,14 @@ export const PO_STATUS_LABEL: Record<string, string> = {
   RECEIVED: "Received",
   CLOSED: "Closed",
   REVISED: "Revised",
-  CANCELLED: "Dibatalkan (Cancelled)",
+  CANCELLED: "Cancelled",
 };
 
 export const DELIVERY_STATUS_LABEL: Record<string, string> = {
   CREATED: "Created",
   SENT: "Sent",
   ARRIVED: "Arrived",
-  CANCELLED: "Dibatalkan",
+  CANCELLED: "Cancelled",
 };
 
 export const RECEIVING_STATUS_LABEL: Record<string, string> = {
@@ -165,15 +172,15 @@ export const RECEIVING_STATUS_LABEL: Record<string, string> = {
 
 export const PR_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
-  PENDING_APPROVAL: "Menunggu Approval",
-  APPROVED: "Disetujui (Siap PO)",
-  REJECTED: "Ditolak",
-  PARTIAL_PO: "Sebagian Masuk PO",
-  ORDERED: "Sudah PO (Menunggu Barang)",
-  PARTIAL_RECEIVED: "Diterima Sebagian",
-  COMPLETED: "Selesai (Barang Diterima)",
-  CONVERTED: "Sudah Jadi PO",
-  CANCELLED: "Dibatalkan",
+  PENDING_APPROVAL: "Pending Approval",
+  APPROVED: "Approved (Ready for PO)",
+  REJECTED: "Rejected",
+  PARTIAL_PO: "Partially Ordered",
+  ORDERED: "Ordered (Awaiting Goods)",
+  PARTIAL_RECEIVED: "Partially Received",
+  COMPLETED: "Completed (Goods Received)",
+  CONVERTED: "Converted to PO",
+  CANCELLED: "Cancelled",
 };
 
 export const DEPT_CODE_MAP: Record<string, string> = {
@@ -181,12 +188,15 @@ export const DEPT_CODE_MAP: Record<string, string> = {
   "Painting 1": "PA",
   "Painting 2": "PB",
   "Plating": "PL",
+  "PP,QC,QA": "PP",
   "PP": "PP",
   "QC": "QC",
   "QA": "QA",
   "Assembly": "ASSY",
+  "PPIC & Logistics": "PPIC",
   "PPIC": "PPIC",
   "Maintenance": "MTC",
+  "HR GA": "HRGA",
   "GA / HR": "GA",
 };
 
@@ -195,7 +205,7 @@ export function getDeptCode(deptName?: string | null): string {
   const trimmed = deptName.trim();
   if (DEPT_CODE_MAP[trimmed]) return DEPT_CODE_MAP[trimmed];
   const upper = trimmed.toUpperCase();
-  if (["MLD", "PA", "PB", "PL", "PP", "QC", "QA", "ASSY", "PPIC", "MTC", "GA"].includes(upper)) {
+  if (["MLD", "PA", "PB", "PL", "PP", "QC", "QA", "ASSY", "PPIC", "MTC", "HRGA", "GA"].includes(upper)) {
     return upper;
   }
   return upper.replace(/[^A-Z0-9]/g, "").slice(0, 4) || "GEN";

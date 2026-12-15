@@ -1,3 +1,6 @@
+import fs from "fs";
+import path from "path";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
@@ -249,8 +252,10 @@ export default async function PrintPurchaseOrderPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { user } = await getSessionUser();
-  if (!user || user.role !== "PURCHASING") redirect("/login");
+  const { user, dbUser } = await getSessionUser();
+  const isPurchasing = user?.role === "PURCHASING";
+  const isSupplier = user?.role === "SUPPLIER" && Boolean(dbUser?.supplierId);
+  if (!user || (!isPurchasing && !isSupplier)) redirect("/login");
 
   const po = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -268,6 +273,13 @@ export default async function PrintPurchaseOrderPage({
   });
 
   if (!po) notFound();
+  if (isSupplier && (po.supplierId !== dbUser?.supplierId || po.status === "DRAFT")) {
+    notFound();
+  }
+
+  const backHref = isSupplier
+    ? `/supplier/purchase-orders/${po.id}`
+    : `/purchasing/purchase-orders/${po.id}`;
 
   // QR Code verifikasi di header — untuk verifikasi keabsahan dokumen via sistem PRMS
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
@@ -302,6 +314,10 @@ export default async function PrintPurchaseOrderPage({
   });
 
   const isToyotaTsusho = Boolean(po.supplier?.name?.toUpperCase().includes("TOYOTA TSUSHO"));
+  const isInternalFullSigned = Boolean(po.approvedById && po.approvedL2ById);
+  const hasCompanyStamp =
+    isInternalFullSigned &&
+    fs.existsSync(path.join(process.cwd(), "public", "sri-stamp.png"));
 
   return (
     <div className="print-outer-container min-h-screen bg-slate-200/80 py-8 print:py-0 print:m-0 print:bg-white text-black font-['Palatino_Linotype',_'Book_Antiqua',_Palatino,_Georgia,_serif]">
@@ -364,7 +380,9 @@ export default async function PrintPurchaseOrderPage({
       `}} />
 
       {/* Action Bar (Hidden on Print) */}
-      <PrintPoButton poId={po.id} />
+      <Suspense fallback={null}>
+        <PrintPoButton poId={po.id} backHref={backHref} />
+      </Suspense>
 
       {/* Printable Sheet Container (A4 Portrait Layout - Strictly 1 Page, Signatures Pinned at Bottom) */}
       <div className="print-sheet mx-auto max-w-[210mm] min-h-[297mm] print:min-h-[284mm] print:h-[284mm] print:max-h-[284mm] bg-white shadow-2xl border border-slate-300 p-8 sm:p-10 print:p-0 mt-10 print:mt-0 flex flex-col justify-between text-[11px] print:text-[10px] leading-snug">
@@ -480,10 +498,10 @@ export default async function PrintPurchaseOrderPage({
                 </div>
               </div>
 
-              {/* Discreet PRMS Verification QR Code */}
+              {/* Discreet VELTO Verification QR Code */}
               <div className="flex items-center gap-2 pt-2">
                 <div className="text-[9px] text-right text-gray-500 leading-tight">
-                  <p className="font-semibold text-black">PRMS VERIFIED</p>
+                  <p className="font-semibold text-black">VELTO VERIFIED</p>
                   <p>Scan Verifikasi</p>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -515,7 +533,9 @@ export default async function PrintPurchaseOrderPage({
                     </>
                   ) : (
                     <>
-                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28">PACKAGE</th>
+                      <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-28">
+                        {hasAnyPackaging ? "PACKAGE" : "SPEC / DESC"}
+                      </th>
                       {hasAnyPackaging ? (
                         <>
                           <th className="border-r border-black p-1.5 print:py-0.5 print:px-1 w-12 text-right">QTY</th>
@@ -627,7 +647,11 @@ export default async function PrintPurchaseOrderPage({
                           </span>
                         )}
                       </td>
-                      <td className="border-r border-black p-1.5 print:py-0.5 print:px-1 text-center align-top whitespace-nowrap">
+                      <td
+                        className={`border-r border-black p-1.5 print:py-0.5 print:px-1 align-top ${
+                          hasAnyPackaging ? "text-center whitespace-nowrap" : "text-left"
+                        }`}
+                      >
                         {packageText}
                       </td>
                       {hasAnyPackaging ? (
@@ -806,7 +830,7 @@ export default async function PrintPurchaseOrderPage({
         <div className="mt-3 print:mt-1 pt-1 print:pt-0 break-inside-avoid">
           {/* 4-Box Signatures Table - Presisi Kotak Proporsional dengan Header Supplier Ter-merge */}
           <div className="flex justify-end">
-            <div className="w-[380px] print:w-[340px]">
+            <div className="relative w-[380px] print:w-[340px]">
               <table className="w-full border-collapse border border-black text-center text-[10px] print:text-[8.5px]">
                 <thead>
                   <tr className="border-b border-black font-bold">
@@ -827,9 +851,9 @@ export default async function PrintPurchaseOrderPage({
                   {/* Signature Area: Prepared = Creator TTD, Checked = L1 Manager TTD, Approved = L2 Presdir TTD */}
                   <tr className="h-18 sm:h-20 print:h-16 border-b border-black">
                     {/* Prepared: Staff Purchasing */}
-                    <td className="border-r border-black align-middle p-1">
+                    <td className="border-r border-black align-bottom px-1 pt-1 pb-0.5">
                       {po.createdBy?.signatureImage ? (
-                        <div className="flex flex-col items-center justify-center py-0.5">
+                        <div className="flex flex-col items-center justify-end">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={po.createdBy.signatureImage}
@@ -840,9 +864,9 @@ export default async function PrintPurchaseOrderPage({
                       ) : <>&nbsp;</>}
                     </td>
                     {/* Checked: L1 Manager Purchasing */}
-                    <td className="border-r border-black align-middle p-1">
+                    <td className="border-r border-black align-bottom px-1 pt-1 pb-0.5">
                       {po.approvedById && po.approvedBy?.signatureImage ? (
-                        <div className="flex flex-col items-center justify-center py-0.5">
+                        <div className="flex flex-col items-center justify-end">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={po.approvedBy.signatureImage}
@@ -858,9 +882,9 @@ export default async function PrintPurchaseOrderPage({
                       ) : <>&nbsp;</>}
                     </td>
                     {/* Approved: L2 Presdir */}
-                    <td className="border-r border-black align-middle p-1">
+                    <td className="border-r border-black align-bottom px-1 pt-1 pb-0.5">
                       {po.approvedL2ById && po.approvedL2By?.signatureImage ? (
-                        <div className="flex flex-col items-center justify-center py-0.5">
+                        <div className="flex flex-col items-center justify-end">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={po.approvedL2By.signatureImage}
@@ -876,9 +900,17 @@ export default async function PrintPurchaseOrderPage({
                       ) : <>&nbsp;</>}
                     </td>
                     {/* Supplier */}
-                    <td className="align-middle p-1">
+                    <td className="relative align-bottom px-1 pt-1 pb-0.5">
+                      {po.supplierAcceptedStamp && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={po.supplierAcceptedStamp}
+                          alt="Cap Supplier"
+                          className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 print:w-11 print:h-11 object-contain opacity-85 mix-blend-multiply"
+                        />
+                      )}
                       {po.supplierAcceptedSignature ? (
-                        <div className="flex flex-col items-center justify-center py-0.5">
+                        <div className="relative z-10 flex flex-col items-center justify-end">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={po.supplierAcceptedSignature}
@@ -906,17 +938,25 @@ export default async function PrintPurchaseOrderPage({
                       {po.approvedL2ById && po.approvedL2By?.name ? po.approvedL2By.name : "( ........................ )"}
                     </td>
                     <td className="py-1 print:py-0.5 px-1 truncate">
-                      {po.supplierAcceptedByName || po.supplier.contactPerson || "( ........................ )"}
+                      {po.supplierAcceptedByName ? po.supplierAcceptedByName : <>&nbsp;</>}
                     </td>
                   </tr>
                 </tbody>
               </table>
+              {hasCompanyStamp && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/sri-stamp.png"
+                  alt="Cap Perusahaan PT. Sakae Riken Indonesia"
+                  className="pointer-events-none select-none absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 w-20 h-20 print:w-16 print:h-16 object-contain opacity-85 mix-blend-multiply z-10"
+                />
+              )}
             </div>
           </div>
 
           {/* Official Document Form Reference (FO/SPD/028, REV.00) */}
           <div className="flex items-center justify-between text-[9px] print:text-[8px] text-gray-500 pt-1.5 print:pt-0.5 font-mono">
-            <span>PRMS - Procurement &amp; Receiving Management System</span>
+            <span>VELTO - Procurement &amp; Receiving Management System</span>
             <span className="font-bold text-black">FO/SPD/028, REV.00</span>
           </div>
         </div>

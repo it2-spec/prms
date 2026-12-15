@@ -66,6 +66,7 @@ export async function notifyNewPo(params: {
   try {
     const managers = await prisma.user.findMany({
       where: {
+        role: { name: "PURCHASING" },
         approvalLevel: 1,
         isActive: true,
       },
@@ -116,6 +117,7 @@ export async function notifyBatchPoImported(params: {
   try {
     const managers = await prisma.user.findMany({
       where: {
+        role: { name: "PURCHASING" },
         approvalLevel: 1,
         isActive: true,
       },
@@ -165,6 +167,7 @@ export async function notifyPoApprovedL1(params: {
   try {
     const presdirs = await prisma.user.findMany({
       where: {
+        role: { name: "PURCHASING" },
         approvalLevel: 2,
         isActive: true,
       },
@@ -214,6 +217,7 @@ export async function notifyBatchPoApprovedL1(params: {
   try {
     const presdirs = await prisma.user.findMany({
       where: {
+        role: { name: "PURCHASING" },
         approvalLevel: 2,
         isActive: true,
       },
@@ -291,9 +295,9 @@ export async function notifyPoApprovedL2(params: {
     const uids = Array.from(targetUserIds);
     if (uids.length === 0) return;
 
-    const presdirText = params.presdirName ? ` oleh ${params.presdirName}` : " oleh Presdir";
-    const title = "PO Selesai Disetujui Presdir (L2)";
-    const message = `PO ${params.poNumber} telah ditandatangani${presdirText}. PO siap dikirim ke Supplier.`;
+    const presdirText = params.presdirName ? ` by ${params.presdirName}` : " by President Director";
+    const title = "PO Approved by President Director (L2)";
+    const message = `PO ${params.poNumber} has been signed${presdirText}. It is ready to be sent to the Supplier.`;
     const link = `/purchasing/purchase-orders/${params.poId}`;
 
     const notifications = uids.map((userId) => ({
@@ -345,8 +349,8 @@ export async function notifyBatchPoApprovedL2(params: {
     if (uids.length === 0 || params.count === 0) return;
 
     const preview = params.poNumbers.slice(0, 3).join(", ") + (params.poNumbers.length > 3 ? "..." : "");
-    const title = `${params.count} PO Disetujui Presdir (L2)`;
-    const message = `${params.count} PO (${preview}) telah ditandatangani Presdir. Silakan kirimkan ke Supplier.`;
+    const title = `${params.count} POs Approved by President Director (L2)`;
+    const message = `${params.count} POs (${preview}) have been signed by President Director. Ready to send to Supplier.`;
     const link = `/purchasing/purchase-orders?tab=WAITING_GROUP`;
 
     const notifications = uids.map((userId) => ({
@@ -392,8 +396,8 @@ export async function notifyPoSentToSupplier(params: {
 
     if (supplierUsers.length === 0) return;
 
-    const title = `Pesanan Baru: PO ${params.poNumber} Perlu Diproses`;
-    const message = `PO ${params.poNumber} telah dikirim oleh Purchasing. Silakan tinjau pesanan dan lakukan konfirmasi/tanda tangan.`;
+    const title = `New Order: PO ${params.poNumber} Requires Action`;
+    const message = `PO ${params.poNumber} has been sent by Purchasing. Please review and confirm/sign the order.`;
     const link = `/supplier/purchase-orders/${params.poId}`;
 
     const notifications = supplierUsers.map((u) => ({
@@ -459,8 +463,8 @@ export async function notifySupplierAcceptedPo(params: {
     if (uids.length === 0) return;
 
     const signerText = params.signerName ? ` (${params.signerName})` : "";
-    const title = "PO Diterima & Ditandatangani Supplier";
-    const message = `Supplier ${params.supplierName}${signerText} telah menerima dan menandatangani PO ${params.poNumber}. Siap untuk dicetak/PDF.`;
+    const title = "PO Accepted & Signed by Supplier";
+    const message = `Supplier ${params.supplierName}${signerText} has accepted and signed PO ${params.poNumber}. Ready to print/PDF.`;
     const link = `/purchasing/purchase-orders/${params.poId}`;
 
     const notifications = uids.map((userId) => ({
@@ -506,9 +510,9 @@ export async function notifyPoCancelledToSupplier(params: {
 
     if (supplierUsers.length === 0) return;
 
-    const reasonText = params.reason ? ` Alasan: "${params.reason}".` : "";
-    const title = `PO ${params.poNumber} Dibatalkan`;
-    const message = `Purchase Order ${params.poNumber} telah dibatalkan oleh Purchasing.${reasonText} Mohon untuk tidak memproses pesanan atau pengiriman untuk PO ini.`;
+    const reasonText = params.reason ? ` Reason: "${params.reason}".` : "";
+    const title = `PO ${params.poNumber} Cancelled`;
+    const message = `Purchase Order ${params.poNumber} has been cancelled by Purchasing.${reasonText} Please do not process or ship orders for this PO.`;
     const link = `/supplier/purchase-orders/${params.poId}`;
 
     const notifications = supplierUsers.map((u) => ({
@@ -561,8 +565,8 @@ export async function notifyPrSubmitted(params: {
 
     const relevantApproverIds = approvers.map((a) => a.id);
 
-    const title = `PR Baru Menunggu Persetujuan (${params.department})`;
-    const message = `PR ${params.prNumber} diajukan oleh ${params.requesterName} dan membutuhkan persetujuan Anda sebagai Supervisor ${params.department}.`;
+    const title = `New PR Pending Approval (${params.department})`;
+    const message = `PR ${params.prNumber} was submitted by ${params.requesterName} and requires your approval as ${params.department} Supervisor.`;
 
     if (relevantApproverIds.length > 0) {
       const notifs = relevantApproverIds.map((userId) => ({
@@ -611,8 +615,8 @@ export async function notifyPrApproved(params: {
 
     const targetUserIds = Array.from(new Set(deptAdmins.map((u) => u.id).concat(params.requesterId)));
 
-    const reqTitle = `PR ${params.prNumber} Disetujui Head Dept`;
-    const reqMsg = `Purchase Request ${params.prNumber} (${params.department}) telah disetujui oleh ${params.approverName} dan siap diproses Purchasing.`;
+    const reqTitle = `PR ${params.prNumber} Approved by Dept Head`;
+    const reqMsg = `Purchase Request ${params.prNumber} (${params.department}) has been approved by ${params.approverName} and is ready for Purchasing.`;
 
     if (targetUserIds.length > 0) {
       await prisma.notification.createMany({
@@ -638,8 +642,8 @@ export async function notifyPrApproved(params: {
     });
 
     if (purchasingUsers.length > 0) {
-      const pTitle = `PR Siap Dibuatkan PO`;
-      const pMsg = `PR ${params.prNumber} (${params.department}) telah disetujui Head Dept dan siap diterbitkan Purchase Order.`;
+      const pTitle = `PR Ready for PO Creation`;
+      const pMsg = `PR ${params.prNumber} (${params.department}) has been approved by Dept Head and is ready for Purchase Order creation.`;
       const pUids = purchasingUsers.map((u) => u.id);
 
       await prisma.notification.createMany({
@@ -688,8 +692,8 @@ export async function notifyPrRejected(params: {
 
     const targetUserIds = Array.from(new Set(deptAdmins.map((u) => u.id).concat(params.requesterId)));
 
-    const title = `PR ${params.prNumber} Ditolak`;
-    const message = `Purchase Request ${params.prNumber} (${params.department}) ditolak oleh ${params.rejectorName}. Alasan: "${params.reason}".`;
+    const title = `PR ${params.prNumber} Rejected`;
+    const message = `Purchase Request ${params.prNumber} (${params.department}) was rejected by ${params.rejectorName}. Reason: "${params.reason}".`;
 
     if (targetUserIds.length > 0) {
       await prisma.notification.createMany({
@@ -741,12 +745,12 @@ export async function notifyPrPoCreated(params: {
     const targetUserIds = Array.from(new Set(deptAdmins.map((u) => u.id).concat(params.requesterId)));
 
     const title = params.isPartial
-      ? `PO Sebagian Terbit (${params.prNumber})`
-      : `PO Terbit untuk PR ${params.prNumber}`;
+      ? `Partial PO Issued (${params.prNumber})`
+      : `PO Issued for PR ${params.prNumber}`;
 
     const message = params.isPartial
-      ? `Sebagian item pada PR ${params.prNumber} telah dibuatkan PO (${params.poNumber}).`
-      : `Seluruh item pada PR ${params.prNumber} telah dibuatkan PO (${params.poNumber}) dan sedang diproses pengiriman oleh vendor.`;
+      ? `Some items in PR ${params.prNumber} have been ordered under PO (${params.poNumber}).`
+      : `All items in PR ${params.prNumber} have been ordered under PO (${params.poNumber}) and are being processed by the vendor.`;
 
     const type: NotificationType = params.isPartial ? "PR_PARTIAL_PO" : "PR_ORDERED";
 
@@ -799,12 +803,12 @@ export async function notifyPrReceived(params: {
     const targetUserIds = Array.from(new Set(deptAdmins.map((u) => u.id).concat(params.requesterId)));
 
     const title = params.isCompleted
-      ? `PR ${params.prNumber} Selesai (Barang Lengkap)`
-      : `Barang Tiba Sebagian (${params.prNumber})`;
+      ? `PR ${params.prNumber} Completed (All Goods Received)`
+      : `Partial Goods Arrived (${params.prNumber})`;
 
     const message = params.isCompleted
-      ? `Seluruh barang pada Purchase Request ${params.prNumber} telah selesai diterima lengkap di Gudang oleh Warehouse.`
-      : `Sebagian barang pada Purchase Request ${params.prNumber} telah tiba dan diverifikasi oleh tim Warehouse.`;
+      ? `All items in Purchase Request ${params.prNumber} have been fully received at the Warehouse.`
+      : `Some items in Purchase Request ${params.prNumber} have arrived and been verified by the Warehouse team.`;
 
     const type: NotificationType = params.isCompleted ? "PR_COMPLETED" : "PR_PARTIAL_RECEIVED";
 

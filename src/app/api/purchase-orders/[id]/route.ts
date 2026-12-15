@@ -17,7 +17,7 @@ export async function DELETE(
     // Manager Purchasing & Presdir tidak boleh menghapus PO
     if (user.approvalLevel && user.approvalLevel > 0) {
       return NextResponse.json(
-        { error: "Manager Purchasing dan Presdir tidak diizinkan menghapus PO. Gunakan fitur Pembatalan PO jika diperlukan." },
+        { error: "Purchasing Manager and President Director are not permitted to delete POs. Use Cancel PO instead." },
         { status: 403 }
       );
     }
@@ -31,14 +31,14 @@ export async function DELETE(
     });
 
     if (!po) {
-      return NextResponse.json({ error: "Purchase Order tidak ditemukan." }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Order not found." }, { status: 404 });
     }
 
     // PO hanya boleh dihapus jika status masih DRAFT atau CANCELLED (Dibatalkan)
     if (!["DRAFT", "CANCELLED"].includes(po.status)) {
       return NextResponse.json(
         {
-          error: `PO tidak dapat dihapus karena berstatus ${po.status}. Hanya PO berstatus DRAFT atau CANCELLED yang boleh dihapus.`,
+          error: `PO cannot be deleted because its status is ${po.status}. Only DRAFT or CANCELLED POs can be deleted.`,
         },
         { status: 400 }
       );
@@ -47,7 +47,7 @@ export async function DELETE(
     // Pastikan tidak ada data penerimaan fisik di gudang
     if (po.receivings.length > 0) {
       return NextResponse.json(
-        { error: "PO tidak dapat dihapus karena sudah memiliki data penerimaan barang (Receiving) di gudang." },
+        { error: "PO cannot be deleted because it already has warehouse receiving records." },
         { status: 400 }
       );
     }
@@ -68,12 +68,12 @@ export async function DELETE(
       "DELETE_PO",
       "PurchaseOrder",
       id,
-      `PO ${po.poNumber} dihapus oleh ${user.name || user.username} saat berstatus ${po.status}`
+      `PO ${po.poNumber} deleted by ${user.name || user.username} while ${po.status}`
     );
 
     return NextResponse.json({
       success: true,
-      message: `Purchase Order ${po.poNumber} berhasil dihapus.`,
+      message: `Purchase Order ${po.poNumber} deleted successfully.`,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

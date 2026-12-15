@@ -21,12 +21,12 @@ export async function POST(
     });
 
     if (!pr) {
-      return NextResponse.json({ error: "Purchase Request tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Request not found" }, { status: 404 });
     }
 
     if (pr.status !== "PENDING_APPROVAL") {
       return NextResponse.json(
-        { error: `PR tidak dalam status menunggu approval (Status saat ini: ${pr.status})` },
+        { error: `PR is not pending approval (Current status: ${pr.status})` },
         { status: 400 }
       );
     }
@@ -37,7 +37,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "Hanya Supervisor Departemen (DEPT_APPROVER) yang berwenang menyetujui atau menolak Purchase Request ini. Tim Purchasing tidak perlu dan tidak diizinkan menyetujui PR.",
+            "Only a Department Supervisor (DEPT_APPROVER) is authorized to approve or reject this Purchase Request. Purchasing cannot approve PRs.",
         },
         { status: 403 }
       );
@@ -48,16 +48,23 @@ export async function POST(
     if (!userDepts.includes(pr.department)) {
       return NextResponse.json(
         {
-          error: `Anda bukan supervisor untuk departemen '${pr.department}'. Purchase Request ini hanya dapat disetujui oleh Supervisor Departemen ${pr.department}.`,
+          error: `You are not a supervisor for department '${pr.department}'. This Purchase Request can only be approved by a ${pr.department} Department Supervisor.`,
         },
         { status: 403 }
       );
     }
 
     const body = await req.json();
-    const { decision, reason } = body; // decision: "APPROVE" | "REJECT"
+    const { decision, reason, notes } = body; // decision: "APPROVE" | "REJECT"
 
     if (decision === "APPROVE") {
+      const trimmedNote = typeof notes === "string" ? notes.trim() : "";
+      const updatedNotes = trimmedNote
+        ? pr.notes
+          ? `${pr.notes}\n[Approval Note]: ${trimmedNote}`
+          : `[Approval Note]: ${trimmedNote}`
+        : undefined;
+
       const updated = await prisma.purchaseRequest.update({
         where: { id },
         data: {
@@ -67,6 +74,7 @@ export async function POST(
           rejectedById: null,
           rejectedAt: null,
           rejectReason: null,
+          ...(updatedNotes !== undefined ? { notes: updatedNotes } : {}),
         },
       });
 
@@ -75,7 +83,9 @@ export async function POST(
         "APPROVE_PR",
         "PurchaseRequest",
         id,
-        `Setujui PR ${pr.prNumber} (${pr.department}) siap diproses PO oleh Purchasing`
+        `Approve PR ${pr.prNumber} (${pr.department}) ready for Purchasing PO${
+          trimmedNote ? ` | Note: ${trimmedNote}` : ""
+        }`
       );
 
       notifyPrApproved({
@@ -89,7 +99,7 @@ export async function POST(
       return NextResponse.json({ success: true, status: "APPROVED", pr: updated });
     } else if (decision === "REJECT") {
       if (!reason || reason.trim() === "") {
-        return NextResponse.json({ error: "Alasan penolakan wajib diisi" }, { status: 400 });
+        return NextResponse.json({ error: "Rejection reason is required" }, { status: 400 });
       }
 
       const updated = await prisma.purchaseRequest.update({
@@ -107,7 +117,7 @@ export async function POST(
         "REJECT_PR",
         "PurchaseRequest",
         id,
-        `Tolak PR ${pr.prNumber}: ${reason.trim()}`
+        `Reject PR ${pr.prNumber}: ${reason.trim()}`
       );
 
       notifyPrRejected({
@@ -121,10 +131,10 @@ export async function POST(
 
       return NextResponse.json({ success: true, status: "REJECTED", pr: updated });
     } else {
-      return NextResponse.json({ error: "Keputusan approval tidak valid (harus APPROVE atau REJECT)" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid approval decision (must be APPROVE or REJECT)" }, { status: 400 });
     }
   } catch (err: any) {
     console.error("POST /api/purchase-requests/[id]/approve error:", err);
-    return NextResponse.json({ error: err.message || "Gagal memproses approval" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to process approval" }, { status: 500 });
   }
 }

@@ -1,11 +1,13 @@
-// PRMS Service Worker - PWA & Web Push Notifications
-const CACHE_NAME = "prms-cache-v3";
+// VELTO Service Worker - PWA & Web Push Notifications
+const CACHE_NAME = "velto-cache-v5";
 
 const STATIC_ASSETS = [
   "/",
   "/login",
-  "/simpul-sidebar.svg",
-  "/simpul-icon.svg",
+  "/favicon.ico",
+  "/favicon.png",
+  "/velto-sidebar-logo-light.png",
+  "/velto-sidebar-logo-dark.png",
   "/icon-192.png",
   "/icon-512.png",
   "/apple-touch-icon.png",
@@ -44,8 +46,8 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(event.request.url);
 
-  // Skip caching API mutations and chrome-extension
-  if (url.pathname.startsWith("/api/")) return;
+  // Skip caching API mutations, Next.js build/dev chunks, and chrome-extension
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
 
   event.respondWith(
     fetch(event.request)
@@ -79,14 +81,14 @@ self.addEventListener("push", (event) => {
     }
   } catch {
     data = {
-      title: "PRMS Notification",
-      body: event.data ? event.data.text() : "Anda memiliki notifikasi baru di PRMS",
+      title: "VELTO Notification",
+      body: event.data ? event.data.text() : "You have a new notification in VELTO",
     };
   }
 
-  const title = data.title || "PRMS Notification";
+  const title = data.title || "VELTO Notification";
   const options = {
-    body: data.body || data.message || "Pemberitahuan baru sistem PRMS",
+    body: data.body || data.message || "New notification from VELTO",
     icon: data.icon || "/icon-192.png",
     badge: data.badge || "/icon-192.png",
     vibrate: [100, 50, 100],

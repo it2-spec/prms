@@ -4,12 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { nextNumber, writeAuditLog, normalizeDepartment } from "@/lib/utils";
 import { notifyNewPo, notifyPrPoCreated } from "@/lib/notifications";
-import { Card, PageTitle } from "@/components/ui";
 import PoForm from "./PoForm";
 
 export const dynamic = "force-dynamic";
 
-async function createPo(formData: FormData): Promise<{ error?: string; redirect?: string }> {
+async function createPo(formData: FormData): Promise<{ error?: string; redirect?: string; poId?: string }> {
   "use server";
   const { user } = await getSessionUser();
   if (!user || user.role !== "PURCHASING") return { error: "Unauthorized" };
@@ -26,15 +25,25 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
   const notes = String(formData.get("notes") ?? "").trim();
   const detailsRaw = String(formData.get("details") ?? "[]");
 
-  let details: { itemId: string; qty: number; unitPrice: number; prDetailId?: string }[];
+  let details: {
+    itemId: string;
+    customItemName?: string;
+    unit?: string;
+    qty: number;
+    unitPrice: number;
+    description?: string;
+    partNo?: string;
+    manufacturer?: string;
+    prDetailId?: string;
+  }[];
   try {
     details = JSON.parse(detailsRaw);
   } catch {
-    return { error: "Data item tidak valid" };
+    return { error: "Invalid item data" };
   }
 
-  if (!supplierId) return { error: "Supplier wajib dipilih" };
-  if (!details.length) return { error: "Minimal satu item harus ditambahkan" };
+  if (!supplierId) return { error: "Supplier is required" };
+  if (!details.length) return { error: "At least one item must be added" };
 
   const poDate = poDateRaw ? new Date(poDateRaw) : new Date();
   let expectedDeliveryDateStr = expectedDeliveryRaw;
@@ -50,12 +59,12 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
   if (!isStandardPattern && poNumberCustom) {
     const existing = await prisma.purchaseOrder.findUnique({ where: { poNumber: poNumberCustom } });
     if (existing) {
-      return { error: `Nomor PO "${poNumberCustom}" sudah terdaftar di sistem. Gunakan nomor lain.` };
+      return { error: `PO Number "${poNumberCustom}" is already registered in the system. Please use another number.` };
     }
   }
 
   const supplier = await prisma.supplier.findUnique({ where: { id: supplierId } });
-  if (!supplier) return { error: "Supplier tidak ditemukan" };
+  if (!supplier) return { error: "Supplier not found" };
 
   // Mekanisme Auto-Retry Concurrency Protection:
   // Jika 2 user menekan tombol simpan bersamaan dengan nomor rekomendasi yang sama,
@@ -75,7 +84,7 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
       const exist = await prisma.purchaseOrder.findUnique({ where: { poNumber: chosenPoNumber } });
       if (exist) {
         if (!isStandardPattern) {
-          return { error: `Nomor PO "${chosenPoNumber}" sudah terdaftar di sistem. Gunakan nomor lain.` };
+          return { error: `PO Number "${chosenPoNumber}" is already registered in the system. Please use another number.` };
         }
         chosenPoNumber = await nextNumber("purchaseOrder", poDate);
       }
@@ -90,6 +99,40 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
       });
       const dbItemMap = new Map(dbItems.map((i) => [i.id, i]));
 
+      const linkedPrForDept = purchaseRequestId
+        ? await tx.purchaseRequest.findUnique({
+            where: { id: purchaseRequestId },
+            select: { department: true },
+          })
+        : null;
+
+      const deptSource = [department, linkedPrForDept?.department].filter(Boolean).join(", ");
+      const deptList = Array.from(
+        new Set(
+          deptSource
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+      const upperDeptSource = deptSource.toUpperCase();
+      const inferredScope =
+        upperDeptSource.includes("MOLDING") ||
+        upperDeptSource.includes("MOULDING") ||
+        upperDeptSource.includes("PLATING") ||
+        upperDeptSource.includes("PAINTING")
+          ? "PRODUCTION"
+          : upperDeptSource.includes("PP") ||
+              upperDeptSource.includes("QC") ||
+              upperDeptSource.includes("QA") ||
+              upperDeptSource.includes("ASSEMBLY") ||
+              upperDeptSource.includes("PPIC") ||
+              upperDeptSource.includes("MAINTENANCE") ||
+              upperDeptSource.includes("HR") ||
+              upperDeptSource.includes("GA")
+            ? "INDIRECT"
+            : "GENERAL";
+
       const poDetailsData: {
         itemId: string;
         qty: number;
@@ -102,11 +145,76 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
       }[] = [];
 
       for (const d of details) {
-        const item = dbItemMap.get(d.itemId);
-        if (!item) continue;
-
+        let item = d.itemId ? dbItemMap.get(d.itemId) : undefined;
         const unitPrice = Math.max(0, Number(d.unitPrice) || 0);
         const qty = Math.max(1, Number(d.qty) || 1);
+
+        // Jika item baru / ad-hoc dari PR (belum ada di Master Item), daftarkan otomatis ke Master Item
+        if (!item) {
+          let customName = (d.customItemName || "").trim();
+          let prDetailFallback: {
+            customItemName: string | null;
+            unit: string | null;
+            specifications: string | null;
+          } | null = null;
+
+          if (!customName && d.prDetailId) {
+            prDetailFallback = await tx.purchaseRequestDetail.findUnique({
+              where: { id: d.prDetailId },
+              select: { customItemName: true, unit: true, specifications: true },
+            });
+            customName = (prDetailFallback?.customItemName || "").trim();
+          }
+
+          if (customName) {
+            const preferredCode = (d.partNo || "").trim();
+            let matchedItem = preferredCode
+              ? await tx.item.findFirst({
+                  where: { code: { equals: preferredCode, mode: "insensitive" } },
+                })
+              : null;
+
+            if (!matchedItem) {
+              matchedItem = await tx.item.findFirst({
+                where: { name: { equals: customName, mode: "insensitive" } },
+              });
+            }
+
+            if (!matchedItem) {
+              const codePrefix = d.prDetailId ? "REQ" : "ITM";
+              const fallbackCode = `${codePrefix}-${Date.now().toString(36).toUpperCase()}-${Math.random()
+                .toString(36)
+                .slice(2, 5)
+                .toUpperCase()}`;
+              matchedItem = await tx.item.create({
+                data: {
+                  code: preferredCode || fallbackCode,
+                  name: customName,
+                  unit: d.unit?.trim() || prDetailFallback?.unit?.trim() || "Pcs",
+                  lastUnitPrice: unitPrice > 0 ? unitPrice : null,
+                  description:
+                    d.description?.trim() ||
+                    prDetailFallback?.specifications?.trim() ||
+                    (d.manufacturer?.trim() ? `Manufacturer: ${d.manufacturer.trim()}` : null),
+                  departmentScope: inferredScope,
+                  departments: deptList,
+                  isActive: true,
+                },
+              });
+            }
+            item = matchedItem;
+            dbItemMap.set(item.id, item);
+
+            if (d.prDetailId) {
+              await tx.purchaseRequestDetail.update({
+                where: { id: d.prDetailId },
+                data: { itemId: item.id },
+              });
+            }
+          }
+        }
+
+        if (!item) continue;
 
         // Deteksi apakah harga diubah dari harga master
         const oldPrice = item.lastUnitPrice ? Number(item.lastUnitPrice) : null;
@@ -134,6 +242,7 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
         const packageQty = pkgSize && pkgSize > 0 ? Math.ceil(qty / pkgSize) : null;
 
         const notesDetail = [
+          (d as any).description?.trim() ? `Spec: ${(d as any).description.trim()}` : null,
           (d as any).partNo ? `Part No: ${(d as any).partNo}` : null,
           (d as any).manufacturer ? `Manufacturer: ${(d as any).manufacturer}` : null,
         ].filter(Boolean).join(" | ");
@@ -151,7 +260,7 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
       }
 
       if (poDetailsData.length === 0) {
-        throw new Error("Tidak ada item yang valid untuk disimpan");
+        throw new Error("No valid items to save");
       }
 
       const createdPo = await tx.purchaseOrder.create({
@@ -244,16 +353,16 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
     }
 
     console.error("Error creating PO:", err);
-    return { error: err.message || "Gagal menyimpan Purchase Order" };
+    return { error: err.message || "Failed to save Purchase Order" };
   }
 }
 
   if (!po) {
-    return { error: "Gagal membuat Purchase Order karena benturan nomor urut beruntun. Silakan coba simpan kembali." };
+    return { error: "Failed to create Purchase Order due to repeated sequence number collisions. Please try saving again." };
   }
 
   try {
-    await writeAuditLog(user, "CREATE_PO", "PurchaseOrder", po.id, `Membuat PO ${po.poNumber}`);
+    await writeAuditLog(user, "CREATE_PO", "PurchaseOrder", po.id, `Created PO ${po.poNumber}`);
 
     await notifyNewPo({
       poId: po.id,
@@ -282,11 +391,11 @@ async function createPo(formData: FormData): Promise<{ error?: string; redirect?
     revalidatePath("/purchasing");
     revalidatePath("/purchasing/purchase-orders");
     revalidatePath("/purchasing/items");
-    return { redirect: `/purchasing/purchase-orders/${po.id}` };
+    return { redirect: `/purchasing/purchase-orders/${po.id}/print`, poId: po.id };
   } catch (postErr: any) {
     console.error("Error in post-PO creation hooks:", postErr);
     // PO sudah berhasil dibuat, tetap redirect
-    return { redirect: `/purchasing/purchase-orders/${po.id}` };
+    return { redirect: `/purchasing/purchase-orders/${po.id}/print`, poId: po.id };
   }
 }
 
@@ -322,35 +431,6 @@ export default async function NewPurchaseOrderPage(props: {
     targetPrDetails = targetPrDetails.filter((d) => detailIds.includes(d.id));
   }
 
-  // Jika ada custom item di PR (itemId == null), otomatis daftarkan ke master item
-  for (const d of targetPrDetails) {
-    if (!d.itemId && d.customItemName) {
-      let matchedItem = await prisma.item.findFirst({
-        where: { name: { equals: d.customItemName.trim(), mode: "insensitive" } },
-      });
-      if (!matchedItem) {
-        const autoCode = `REQ-${Date.now().toString(36).toUpperCase()}`;
-        matchedItem = await prisma.item.create({
-          data: {
-            code: autoCode,
-            name: d.customItemName.trim(),
-            unit: d.unit || "Pcs",
-            lastUnitPrice: d.estimatedPrice || null,
-            description: d.specifications || null,
-            departmentScope: "GENERAL",
-            isActive: true,
-          },
-        });
-      }
-      await prisma.purchaseRequestDetail.update({
-        where: { id: d.id },
-        data: { itemId: matchedItem.id },
-      });
-      d.itemId = matchedItem.id;
-      (d as any).item = matchedItem;
-    }
-  }
-
   const [items, suppliers, warehouses, suggestedPoNumber, depts, supplierItemQualityRows, poSupplierItems] = await Promise.all([
     prisma.item.findMany({
       where: { isActive: true },
@@ -363,6 +443,7 @@ export default async function NewPurchaseOrderPage(props: {
         packageUnit: true,
         packageSize: true,
         lastUnitPrice: true,
+        description: true,
       },
     }),
     prisma.supplier.findMany({
@@ -432,12 +513,7 @@ export default async function NewPurchaseOrderPage(props: {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 pb-10">
-      <PageTitle
-        title="Buat Purchase Order"
-        subtitle="Deck formulir pembuatan PO resmi (Format Template Excel PT. Sakae Riken Indonesia)"
-        breadcrumb={["Purchase Orders", "Buat PO"]}
-      />
+    <div className="w-full space-y-6 pb-12">
       <PoForm
         suggestedPoNumber={suggestedPoNumber}
         departments={depts}
@@ -449,10 +525,16 @@ export default async function NewPurchaseOrderPage(props: {
         initialRows={
           targetPrDetails.length > 0
             ? targetPrDetails
-                .filter((d) => d.itemId)
+                .filter((d) => d.itemId || d.customItemName)
                 .map((d) => ({
                   prDetailId: d.id,
-                  itemId: d.itemId!,
+                  itemId: d.itemId || `NEW_PR_ITEM:${d.id}`,
+                  customItemName: !d.itemId && d.customItemName ? d.customItemName.trim() : undefined,
+                  prItemLabel: d.item
+                    ? `${d.item.code} - ${d.item.name}${d.item.unit ? ` (${d.item.unit})` : ""}`
+                    : undefined,
+                  description: d.specifications || d.item?.description || "",
+                  unit: d.unit || d.item?.unit || "",
                   qty: d.qty,
                   packageQty: "",
                   unitPrice: Number(d.estimatedPrice || d.item?.lastUnitPrice || 0),
@@ -467,6 +549,7 @@ export default async function NewPurchaseOrderPage(props: {
           packageUnit: i.packageUnit,
           packageSize: i.packageSize ? Number(i.packageSize) : null,
           lastUnitPrice: i.lastUnitPrice ? Number(i.lastUnitPrice) : 0,
+          description: i.description ?? null,
         }))}
         suppliers={suppliers.map((s) => ({
           id: s.id,

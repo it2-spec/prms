@@ -27,7 +27,7 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal menghapus Purchase Order");
+        setError(data.error || "Failed to delete Purchase Order");
         setDeleting(false);
         return;
       }
@@ -36,7 +36,7 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
       router.push("/purchasing/purchase-orders");
       router.refresh();
     } catch (err: any) {
-      setError(err?.message || "Terjadi kesalahan saat menghubungi server");
+      setError(err?.message || "Failed to connect to the server");
       setDeleting(false);
     }
   }
@@ -55,7 +55,7 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
         className="gap-1.5"
       >
         <Trash2 className="w-4 h-4" />
-        {isCancelled ? "Hapus PO yang Dibatalkan" : "Hapus PO"}
+        {isCancelled ? "Delete Cancelled PO" : "Delete PO"}
       </Button>
 
       {isOpen && (
@@ -66,9 +66,9 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
                 <AlertTriangle className="h-6 w-6" />
               </div>
               <div className="flex-1">
-                <h3 className="text-base font-bold text-slate-900">Hapus Purchase Order?</h3>
+                <h3 className="text-base font-bold text-slate-900">Delete Purchase Order?</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Anda akan menghapus PO <strong className="text-slate-900">{poNumber}</strong> untuk supplier{" "}
+                  You are about to delete PO <strong className="text-slate-900">{poNumber}</strong> for supplier{" "}
                   <strong className="text-slate-900">{supplierName}</strong>.
                 </p>
               </div>
@@ -76,11 +76,11 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
 
             <div className="rounded-xl bg-amber-50 p-3.5 text-xs text-amber-900 border border-amber-200/80 leading-relaxed">
               <p className="font-semibold mb-1 flex items-center gap-1.5 text-amber-800">
-                <span>{isCancelled ? "Informasi PO Dibatalkan" : "Informasi Status Draft"}</span>
+                <span>{isCancelled ? "Cancelled PO Notice" : "Draft Status Notice"}</span>
               </p>
               {isCancelled
-                ? "PO ini telah dibatalkan (Cancelled). Tindakan ini akan menghapus data PO dan seluruh item rinciannya secara permanen dari sistem."
-                : "PO ini belum dikirim ke supplier (status Draft). Tindakan ini akan menghapus data PO dan seluruh item rinciannya secara permanen."}
+                ? "This PO is Cancelled. This action will permanently delete the PO and all its line items from the system."
+                : "This PO has not been sent to the supplier (Draft status). This action will permanently delete the PO and all its line items."}
             </div>
 
             {error && (
@@ -96,7 +96,7 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
                 disabled={deleting}
                 onClick={() => setIsOpen(false)}
               >
-                Batal
+                Cancel
               </Button>
               <button
                 type="button"
@@ -105,7 +105,7 @@ export default function DeletePoButton({ poId, poNumber, supplierName, poStatus 
                 className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition-colors disabled:opacity-50 shadow-xs"
               >
                 {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {deleting ? "Menghapus..." : "Ya, Hapus PO"}
+                {deleting ? "Deleting..." : "Yes, Delete PO"}
               </button>
             </div>
           </div>

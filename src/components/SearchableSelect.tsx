@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, X, Plus } from "lucide-react";
 
 export type SelectOption = {
@@ -22,13 +23,15 @@ interface SearchableSelectProps {
   creatable?: boolean;
   onCreateNew?: (customValue: string) => void;
   creatableText?: (query: string) => string;
+  autoFocus?: boolean;
+  onSelectComplete?: () => void;
 }
 
 export default function SearchableSelect({
   options,
   value,
   onChange,
-  placeholder = "-- Pilih Opsi --",
+  placeholder = "-- Select Option --",
   disabled = false,
   required = false,
   name,
@@ -37,6 +40,8 @@ export default function SearchableSelect({
   creatable = false,
   onCreateNew,
   creatableText,
+  autoFocus = false,
+  onSelectComplete,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -45,6 +50,8 @@ export default function SearchableSelect({
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -60,10 +67,10 @@ export default function SearchableSelect({
   );
   const showCreatable = Boolean(creatable && search.trim() && !hasExactMatch);
 
-  // Calculate fixed floating position so dropdown never gets clipped by overflow-hidden / tables
+  // Calculate fixed floating position from triggerRef so dropdown never stretches measurement
   const updateDropdownPos = () => {
-    if (containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
+    if (triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
       const openUpwards = spaceBelow < 240 && rect.top > 240;
 
@@ -79,7 +86,7 @@ export default function SearchableSelect({
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       updateDropdownPos();
       window.addEventListener("scroll", updateDropdownPos, true);
@@ -96,10 +103,13 @@ export default function SearchableSelect({
     setHighlightedIndex(0);
   }, [filtered.length]);
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click (allow clicks inside portaled dropdown)
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideContainer = containerRef.current?.contains(target);
+      const insideDropdown = dropdownRef.current?.contains(target);
+      if (!insideContainer && !insideDropdown) {
         setOpen(false);
         setIsTyping(false);
         setSearch("");
@@ -119,11 +129,22 @@ export default function SearchableSelect({
     }
   }, [highlightedIndex, open]);
 
+  // Auto-focus input when requested (e.g., newly added row)
+  useEffect(() => {
+    if (!autoFocus || disabled) return;
+    const raf = requestAnimationFrame(() => {
+      inputRef.current?.scrollIntoView({ block: "nearest" });
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [autoFocus, disabled]);
+
   function handleSelect(optValue: string) {
     onChange(optValue);
     setOpen(false);
     setIsTyping(false);
     setSearch("");
+    requestAnimationFrame(() => onSelectComplete?.());
   }
 
   function handleCreateNew(customText: string) {
@@ -135,6 +156,7 @@ export default function SearchableSelect({
     setOpen(false);
     setIsTyping(false);
     setSearch("");
+    requestAnimationFrame(() => onSelectComplete?.());
   }
 
   function handleClear(e: React.MouseEvent) {
@@ -146,7 +168,14 @@ export default function SearchableSelect({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+
     if (!open) {
+      if (e.key === "Enter" && value && onSelectComplete) {
+        e.preventDefault();
+        onSelectComplete();
+        return;
+      }
       if (e.key === "ArrowDown" || e.key === "Enter") {
         setOpen(true);
         e.preventDefault();
@@ -187,6 +216,7 @@ export default function SearchableSelect({
 
       {/* Main Single Combobox Input */}
       <div
+        ref={triggerRef}
         onClick={() => {
           if (!disabled) {
             setOpen(true);
@@ -235,7 +265,7 @@ export default function SearchableSelect({
               type="button"
               onClick={handleClear}
               className="p-1 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
-              title="Hapus pilihan"
+              title="Clear selection"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -264,71 +294,83 @@ export default function SearchableSelect({
         </div>
       </div>
 
-      {/* Floating Dropdown List (Fixed position to never get cut off by overflow-hidden/tables) */}
-      {open && (
-        <div
-          style={dropdownStyle}
-          className="bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-98 duration-100"
-        >
-          {showCreatable && (
-            <div
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleCreateNew(search.trim());
-              }}
-              className="px-3.5 py-2.5 text-xs cursor-pointer flex items-center gap-2 bg-blue-50/90 hover:bg-blue-100 text-blue-700 font-semibold border-b border-blue-100 transition-colors"
-            >
-              <Plus className="w-4 h-4 text-blue-600 shrink-0" />
-              <span className="truncate">
-                {creatableText ? creatableText(search.trim()) : `+ Gunakan "${search.trim()}" sebagai Barang Baru`}
-              </span>
-            </div>
-          )}
+      {/* Floating Dropdown List (Portaled + Fixed position so never clipped or offset) */}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            style={dropdownStyle}
+            className="fixed bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl overflow-hidden animate-in fade-in-50 zoom-in-98 duration-100"
+          >
+            {showCreatable && (
+              <div
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleCreateNew(search.trim());
+                }}
+                className="px-3.5 py-2.5 text-xs cursor-pointer flex items-center gap-2 bg-primary/10 hover:bg-primary/15 text-primary font-semibold border-b border-border transition-colors"
+              >
+                <Plus className="w-4 h-4 text-primary shrink-0" />
+                <span className="truncate">
+                  {creatableText
+                    ? creatableText(search.trim())
+                    : `+ Use "${search.trim()}" as New Item`}
+                </span>
+              </div>
+            )}
 
-          <ul ref={listRef} className="max-h-56 overflow-y-auto py-1">
-            {filtered.length === 0 && !showCreatable ? (
-              <li className="px-4 py-3 text-xs text-slate-400 text-center">
-                {search.trim()
-                  ? <>Tidak ada hasil yang cocok dengan &ldquo;{search}&rdquo;</>
-                  : "Tidak ada item tersedia"}
-              </li>
-            ) : (
-              filtered.map((opt, idx) => {
-                const isSelected = opt.value === value;
-                const isHighlighted = idx === highlightedIndex;
-                return (
-                  <li
-                    key={opt.value}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handleSelect(opt.value);
-                    }}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                    className={`
+            <ul ref={listRef} className="max-h-56 overflow-y-auto py-1">
+              {filtered.length === 0 && !showCreatable ? (
+                <li className="px-4 py-3 text-xs text-muted-foreground text-center">
+                  {search.trim() ? (
+                    <>No results match &ldquo;{search}&rdquo;</>
+                  ) : (
+                    "No items available"
+                  )}
+                </li>
+              ) : (
+                filtered.map((opt, idx) => {
+                  const isSelected = opt.value === value;
+                  const isHighlighted = idx === highlightedIndex;
+                  return (
+                    <li
+                      key={opt.value}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleSelect(opt.value);
+                      }}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      className={`
                       px-3.5 py-2 text-xs cursor-pointer flex items-center justify-between gap-2
                       transition-colors
-                      ${isHighlighted ? "bg-slate-100/80 text-slate-900" : "text-slate-700"}
-                      ${isSelected ? "font-bold text-blue-600 bg-blue-50/50" : ""}
+                      ${
+                        isHighlighted
+                          ? "bg-accent text-accent-foreground"
+                          : "text-popover-foreground"
+                      }
+                      ${isSelected ? "font-bold text-primary bg-primary/10" : ""}
                     `}
-                  >
-                    <span className="truncate">{opt.label}</span>
-                    {isSelected && (
-                      <span className="text-blue-600 font-bold shrink-0">✓</span>
-                    )}
-                  </li>
-                );
-              })
-            )}
-          </ul>
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      {isSelected && <span className="text-primary font-bold shrink-0">✓</span>}
+                    </li>
+                  );
+                })
+              )}
+            </ul>
 
-          {options.length > 5 && (
-            <div className="px-3.5 py-1.5 border-t border-slate-100 text-[10px] text-slate-400 font-medium bg-slate-50/50 flex items-center justify-between">
-              <span>{filtered.length} dari {options.length} item master</span>
-              {creatable && <span className="text-slate-400 italic">Ketik nama lain untuk buat baru</span>}
-            </div>
-          )}
-        </div>
-      )}
+            {options.length > 5 && (
+              <div className="px-3.5 py-1.5 border-t border-border text-[10px] text-muted-foreground font-medium bg-muted/50 flex items-center justify-between">
+                <span>
+                  {filtered.length} dari {options.length} item master
+                </span>
+                {creatable && <span className="italic">Ketik nama lain untuk buat baru</span>}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

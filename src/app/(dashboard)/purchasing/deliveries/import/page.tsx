@@ -83,13 +83,13 @@ export default function ImportIncomingPage() {
       const data = await res.json();
 
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal membaca file Excel incoming");
+        setError(data.error || "Failed to read incoming Excel file");
         return;
       }
 
       setParsedData(data);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat membaca file");
+      setError(err.message || "An error occurred while reading the file");
     } finally {
       setLoading(false);
     }
@@ -110,13 +110,13 @@ export default function ImportIncomingPage() {
       const data = await res.json();
 
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal menyimpan transaksi incoming");
+        setError(data.error || "Failed to save incoming transactions");
         return;
       }
 
       setCommitResult(data);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat menyimpan data");
+      setError(err.message || "An error occurred while saving data");
     } finally {
       setSaving(false);
     }
@@ -143,8 +143,8 @@ export default function ImportIncomingPage() {
   return (
     <div className="space-y-4">
       <PageTitle
-        title="Import Incoming Transactions dari Excel"
-        subtitle="Upload file Excel transaksi pengiriman & penerimaan (PO, Delivery, Receiving) massal"
+        title="Import Incoming Transactions from Excel"
+        subtitle="Upload an Excel file to bulk-import delivery & receiving transactions (PO, Delivery, Receiving)"
         breadcrumb={["Deliveries", "Import Incoming Excel"]}
         action={
           <Button
@@ -152,7 +152,7 @@ export default function ImportIncomingPage() {
             className="gap-2"
             onClick={() => router.push("/purchasing/deliveries")}
           >
-            <ArrowLeft className="w-4 h-4" /> Kembali ke Deliveries
+            <ArrowLeft className="w-4 h-4" /> Back to Deliveries
           </Button>
         }
       />
@@ -162,7 +162,7 @@ export default function ImportIncomingPage() {
         <div className="flex items-center gap-3 mb-4">
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">1</div>
           <div>
-            <p className="font-semibold text-slate-800 text-sm">Upload File Excel (incoming copy.xlsx)</p>
+            <p className="font-semibold text-slate-800 text-sm">Upload Excel File (incoming copy.xlsx)</p>
             <p className="text-xs text-slate-500">Format: PO NO | DESCRIPTIONS | package unit | unit/can | QTY | UNIT | UNIT PRICE | SUPPLIER | NO SURAT JALAN | RECEIVE DATE</p>
           </div>
         </div>
@@ -170,12 +170,12 @@ export default function ImportIncomingPage() {
         <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-100 flex gap-3">
           <Info className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
           <div className="text-xs text-blue-700 space-y-1">
-            <p className="font-semibold">Sistem Otomatis:</p>
+            <p className="font-semibold">Automatic Processing:</p>
             <ul className="list-disc pl-4 space-y-0.5">
-              <li>Auto-create Item & Supplier yang belum ada di Master Data</li>
-              <li>Auto-create Purchase Order (Status: CLOSED)</li>
-              <li>Auto-create Delivery (Surat Jalan) & Receiving Gudang</li>
-              <li>Split otomatis jika 1 Surat Jalan berisi item dari beberapa PO berlainan</li>
+              <li>Auto-create missing Items &amp; Suppliers in Master Data</li>
+              <li>Auto-create Purchase Orders (Status: CLOSED)</li>
+              <li>Auto-create Deliveries (Delivery Notes) &amp; Warehouse Receivings</li>
+              <li>Automatically split when 1 Delivery Note contains items from multiple POs</li>
             </ul>
           </div>
         </div>
@@ -189,8 +189,8 @@ export default function ImportIncomingPage() {
               <FileSpreadsheet className="w-7 h-7 text-slate-400" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-semibold text-slate-700">Klik untuk memilih file Excel Incoming</p>
-              <p className="text-xs text-slate-400 mt-1">Format: .xlsx atau .xls (incoming copy.xlsx)</p>
+              <p className="text-sm font-semibold text-slate-700">Click to select an Incoming Excel file</p>
+              <p className="text-xs text-slate-400 mt-1">Format: .xlsx or .xls (incoming copy.xlsx)</p>
             </div>
             <input
               ref={fileInputRef}
@@ -206,7 +206,7 @@ export default function ImportIncomingPage() {
         {loading && (
           <div className="flex items-center justify-center gap-3 py-10">
             <RefreshCw className="w-5 h-5 text-primary animate-spin" />
-            <span className="text-sm text-slate-600">Membaca data Excel incoming...</span>
+            <span className="text-sm text-slate-600">Reading incoming Excel data...</span>
           </div>
         )}
 
@@ -216,10 +216,10 @@ export default function ImportIncomingPage() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-emerald-800 truncate">{file.name}</p>
               <p className="text-xs text-emerald-600">
-                Terdeteksi: <strong>{parsedData.totalRows}</strong> Transaksi · <strong>{parsedData.totalPOs}</strong> PO · <strong>{parsedData.totalSJs}</strong> Surat Jalan · <strong>{parsedData.totalItems}</strong> Item Unik
+                Detected: <strong>{parsedData.totalRows}</strong> Transactions · <strong>{parsedData.totalPOs}</strong> POs · <strong>{parsedData.totalSJs}</strong> Delivery Notes · <strong>{parsedData.totalItems}</strong> Unique Items
               </p>
             </div>
-            <button onClick={handleReset} className="p-1.5 hover:bg-emerald-100 rounded-lg" title="Ganti file">
+            <button onClick={handleReset} className="p-1.5 hover:bg-emerald-100 rounded-lg" title="Change file">
               <Trash2 className="w-4 h-4 text-emerald-500" />
             </button>
           </div>
@@ -239,13 +239,13 @@ export default function ImportIncomingPage() {
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">2</div>
             <div className="flex-1">
-              <p className="font-semibold text-slate-800 text-sm">Preview Data Transaksi ({parsedData.totalRows} baris)</p>
-              <p className="text-xs text-slate-500">Periksa sampel data transaksi sebelum di-commit</p>
+              <p className="font-semibold text-slate-800 text-sm">Transaction Data Preview ({parsedData.totalRows} rows)</p>
+              <p className="text-xs text-slate-500">Review sample transaction rows before committing</p>
             </div>
             <div className="relative">
               <input
                 type="text"
-                placeholder="Cari PO, Item, SJ..."
+                placeholder="Search PO, Item, DN..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-3 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-56 focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -258,13 +258,13 @@ export default function ImportIncomingPage() {
               <thead className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider font-semibold sticky top-0 bg-slate-50">
                 <tr>
                   <th className="px-3 py-2.5">#</th>
-                  <th className="px-3 py-2.5">No. PO</th>
-                  <th className="px-3 py-2.5">No. Surat Jalan</th>
+                  <th className="px-3 py-2.5">PO No.</th>
+                  <th className="px-3 py-2.5">Delivery Note No.</th>
                   <th className="px-3 py-2.5">Item</th>
-                  <th className="px-3 py-2.5 text-right">Qty Kirim/Terima</th>
-                  <th className="px-3 py-2.5 text-right">Harga /Unit</th>
+                  <th className="px-3 py-2.5 text-right">Shipped/Received Qty</th>
+                  <th className="px-3 py-2.5 text-right">Price / Unit</th>
                   <th className="px-3 py-2.5">Supplier</th>
-                  <th className="px-3 py-2.5">Tgl Terima</th>
+                  <th className="px-3 py-2.5">Receive Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -299,17 +299,17 @@ export default function ImportIncomingPage() {
 
           {filteredRows.length > 100 && (
             <p className="text-xs text-slate-400 italic text-center mb-4">
-              Menampilkan 100 dari {filteredRows.length} baris data...
+              Showing 100 of {filteredRows.length} rows...
             </p>
           )}
 
           <div className="flex items-center justify-between pt-3 border-t border-slate-100">
             <p className="text-xs text-slate-500">
-              Total: <strong>{parsedData.totalPOs}</strong> PO, <strong>{parsedData.totalSJs}</strong> Surat Jalan akan diproses.
+              Total: <strong>{parsedData.totalPOs}</strong> POs, <strong>{parsedData.totalSJs}</strong> Delivery Notes will be processed.
             </p>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={handleReset} disabled={saving}>
-                <RefreshCw className="w-4 h-4 mr-1" /> Ganti File
+                <RefreshCw className="w-4 h-4 mr-1" /> Change File
               </Button>
               <Button
                 variant="primary"
@@ -318,9 +318,9 @@ export default function ImportIncomingPage() {
                 className="gap-2"
               >
                 {saving ? (
-                  <><RefreshCw className="w-4 h-4 animate-spin" /> Memproses Import...</>
+                  <><RefreshCw className="w-4 h-4 animate-spin" /> Processing Import...</>
                 ) : (
-                  <><Save className="w-4 h-4" /> Import {parsedData.totalRows} Transaksi</>
+                  <><Save className="w-4 h-4" /> Import {parsedData.totalRows} Transactions</>
                 )}
               </Button>
             </div>
@@ -336,29 +336,29 @@ export default function ImportIncomingPage() {
               <CheckCircle2 className="w-8 h-8 text-emerald-600" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-800">Import Incoming Berhasil!</h3>
+              <h3 className="text-lg font-bold text-slate-800">Incoming Import Successful!</h3>
               <p className="text-sm text-slate-500 mt-1">{commitResult.message}</p>
             </div>
             <div className="flex gap-4">
               <div className="px-4 py-3 rounded-xl bg-blue-50 border border-blue-100 text-center min-w-[100px]">
                 <p className="text-2xl font-bold text-blue-700">{commitResult.createdPOs}</p>
-                <p className="text-xs text-blue-600 mt-0.5">PO Dibuat</p>
+                <p className="text-xs text-blue-600 mt-0.5">POs Created</p>
               </div>
               <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-100 text-center min-w-[100px]">
                 <p className="text-2xl font-bold text-emerald-700">{commitResult.createdDeliveries}</p>
-                <p className="text-xs text-emerald-600 mt-0.5">Delivery Dibuat</p>
+                <p className="text-xs text-emerald-600 mt-0.5">Deliveries Created</p>
               </div>
               <div className="px-4 py-3 rounded-xl bg-purple-50 border border-purple-100 text-center min-w-[100px]">
                 <p className="text-2xl font-bold text-purple-700">{commitResult.createdReceivings}</p>
-                <p className="text-xs text-purple-600 mt-0.5">Receiving Dibuat</p>
+                <p className="text-xs text-purple-600 mt-0.5">Receivings Created</p>
               </div>
             </div>
             <div className="flex gap-3 mt-2">
               <Button variant="secondary" onClick={handleReset}>
-                <Upload className="w-4 h-4 mr-1" /> Import File Lain
+                <Upload className="w-4 h-4 mr-1" /> Import Another File
               </Button>
               <Button variant="primary" onClick={() => router.push("/purchasing/deliveries")}>
-                <Truck className="w-4 h-4 mr-1" /> Lihat Daftar Deliveries
+                <Truck className="w-4 h-4 mr-1" /> View Deliveries
               </Button>
             </div>
           </div>

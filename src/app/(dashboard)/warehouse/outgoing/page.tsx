@@ -27,7 +27,7 @@ export default async function OutgoingPage() {
   if (warehouses.length === 0) {
     return (
       <div className="alert alert-warning">
-        Belum ada data gudang aktif di sistem. Hubungi administrator.
+        No active warehouses found in the system. Please contact the administrator.
       </div>
     );
   }
@@ -38,7 +38,7 @@ export default async function OutgoingPage() {
     <div className="mx-auto max-w-xl space-y-4">
       <PageTitle
         title="Outgoing Material"
-        subtitle="Scan barang untuk mencatat pengeluaran stok dari gudang"
+        subtitle="Scan items to record stock issues from the warehouse"
         breadcrumb={["Warehouse", "Outgoing Material"]}
         action={
           <Link
@@ -46,7 +46,7 @@ export default async function OutgoingPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-semibold text-xs transition-all shadow-xs cursor-pointer active:scale-95"
           >
             <History className="w-4 h-4 text-slate-500" />
-            <span>Riwayat Outgoing</span>
+            <span>Outgoing History</span>
           </Link>
         }
       />

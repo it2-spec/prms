@@ -1,0 +1,686 @@
+.velto-login {
+  --vl-primary: #3279E5;
+  --vl-primary-hover: #2766C9;
+  --vl-primary-active: #1F56B0;
+  --vl-heading: #142D4E;
+  --vl-bg: #F5F7FA;
+  --vl-secondary: #64748B;
+  --vl-body: #475569;
+  --vl-border: #DCE5F0;
+  --vl-pill-bg: rgba(255, 255, 255, 0.85);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background-color: var(--vl-bg);
+  color: var(--vl-heading);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.dark .velto-login {
+  --vl-primary: #3279E5;
+  --vl-primary-hover: #3D86F0;
+  --vl-primary-active: #2766C9;
+  --vl-heading: #F8FAFC;
+  --vl-bg: #061120;
+  --vl-secondary: #94A3B8;
+  --vl-body: #94A3B8;
+  --vl-border: #23354D;
+  --vl-pill-bg: rgba(11, 22, 38, 0.82);
+}
+
+.velto-login-heading-font {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Full-screen decorative backgrounds */
+.velto-login-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.velto-login-bg-light,
+.velto-login-bg-dark {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.velto-login-bg-light {
+  display: block;
+  background-image: url("/bg-login-light.png");
+}
+
+.dark .velto-login-bg-light {
+  display: none;
+}
+
+.velto-login-bg-dark {
+  display: none;
+  background-image: url("/bg-login-dark.png");
+}
+
+.dark .velto-login-bg-dark {
+  display: block;
+}
+
+.velto-login-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(245, 247, 250, 0.12);
+}
+
+.dark .velto-login-overlay {
+  background-color: rgba(6, 17, 32, 0.18);
+}
+
+.velto-login-logo-light {
+  display: block;
+  object-fit: contain;
+}
+
+.dark .velto-login-logo-light {
+  display: none;
+}
+
+.velto-login-logo-dark {
+  display: none;
+  object-fit: contain;
+}
+
+.dark .velto-login-logo-dark {
+  display: block;
+}
+
+/* Header */
+.velto-login-header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.velto-login-header-inner {
+  margin: 0 auto;
+  display: flex;
+  width: 100%;
+  max-width: 1280px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.velto-login-header-brand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.velto-login-header-brand:focus-visible {
+  outline: 2px solid var(--vl-primary);
+  outline-offset: 2px;
+}
+
+.velto-login-header-brand-text {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--vl-heading);
+}
+
+.velto-login-header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.velto-login-header-desc {
+  display: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vl-secondary);
+}
+
+.velto-login .velto-login-theme-toggle {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--vl-border);
+  background-color: var(--vl-pill-bg);
+  color: var(--vl-heading);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.velto-login .velto-login-theme-toggle:hover {
+  background-color: var(--card);
+}
+
+.velto-login .velto-login-theme-toggle:focus-visible {
+  outline: 2px solid var(--vl-primary);
+  outline-offset: 2px;
+}
+
+/* Main section */
+.velto-login-main {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+}
+
+.velto-login-container {
+  margin: 0 auto;
+  display: grid;
+  width: 100%;
+  max-width: 1280px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+/* Left intro column */
+.velto-login-intro {
+  display: none;
+  flex-direction: column;
+}
+
+.velto-login-pill {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--vl-border);
+  background-color: var(--vl-pill-bg);
+  color: var(--vl-body);
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: blur(4px);
+}
+
+.velto-login-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--vl-primary);
+}
+
+.velto-login-h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--vl-heading);
+}
+
+.velto-login-h1-accent {
+  color: var(--vl-primary);
+}
+
+.velto-login-lead {
+  margin-top: 20px;
+  max-width: 540px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--vl-body);
+}
+
+.velto-login-features {
+  margin-top: 32px;
+  display: grid;
+  max-width: 500px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 16px;
+}
+
+.velto-login-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.velto-login-feature-icon {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--vl-border);
+  background-color: var(--vl-pill-bg);
+  color: var(--vl-primary);
+}
+
+.velto-login-feature-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--vl-heading);
+}
+
+/* Right column & shadcn/ui Login Card */
+.velto-login-form-col {
+  width: 100%;
+}
+
+.velto-login-card-wrap {
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  max-width: 400px;
+}
+
+.velto-login-mobile-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.velto-login-mobile-brand-text {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--vl-heading);
+}
+
+.velto-login .velto-login-card {
+  width: 100%;
+  gap: 20px;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--card) 96%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+}
+
+.dark .velto-login .velto-login-card {
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+}
+
+.velto-login .velto-login-card-header {
+  padding-left: 24px;
+  padding-right: 24px;
+  gap: 6px;
+}
+
+.velto-login .velto-login-card-content {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+/* Alerts */
+.velto-login-alert {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.velto-login-alert-error {
+  border: 1px solid #FECACA;
+  background-color: #FEF2F2;
+  color: #B91C1C;
+}
+
+.dark .velto-login-alert-error {
+  border-color: rgba(239, 68, 68, 0.32);
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #FCA5A5;
+}
+
+.velto-login-alert-success {
+  border: 1px solid #A7F3D0;
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+.dark .velto-login-alert-success {
+  border-color: rgba(16, 185, 129, 0.32);
+  background-color: rgba(16, 185, 129, 0.12);
+  color: #6EE7B7;
+}
+
+.velto-login-alert-warning {
+  border: 1px solid #FDE68A;
+  background-color: #FFFBEB;
+  color: #92400E;
+}
+
+.dark .velto-login-alert-warning {
+  border-color: rgba(245, 158, 11, 0.32);
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #FCD34D;
+}
+
+/* Form elements (shadcn/ui compact proportions) */
+.velto-login-form {
+  display: grid;
+  gap: 16px;
+}
+
+.velto-login-field {
+  display: grid;
+  gap: 8px;
+}
+
+.velto-login .velto-login-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.velto-login-input-wrap {
+  position: relative;
+}
+
+.velto-login .velto-login-input {
+  height: 40px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--input);
+  background-color: var(--background);
+  color: var(--foreground);
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.velto-login .velto-login-input.velto-login-input-password {
+  padding-right: 40px;
+}
+
+.velto-login .velto-login-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.velto-login .velto-login-input:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
+}
+
+.velto-login .velto-login-input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.velto-login .velto-login-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.velto-login-eye-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.velto-login-eye-btn:hover {
+  color: var(--foreground);
+}
+
+.velto-login-eye-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.velto-login-eye-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.velto-login .velto-login-submit {
+  margin-top: 4px;
+  height: 40px;
+  width: 100%;
+  border-radius: 8px;
+  background-color: var(--vl-primary);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: background-color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+  cursor: pointer;
+}
+
+.velto-login .velto-login-submit:hover:not(:disabled) {
+  background-color: var(--vl-primary-hover);
+}
+
+.velto-login .velto-login-submit:active:not(:disabled) {
+  background-color: var(--vl-primary-active);
+}
+
+.velto-login .velto-login-submit:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(50, 121, 229, 0.3);
+}
+
+.velto-login .velto-login-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Footer */
+.velto-login-footer {
+  position: relative;
+  z-index: 20;
+  padding: 16px 20px 20px;
+}
+
+.velto-login-footer-inner {
+  margin: 0 auto;
+  display: flex;
+  width: 100%;
+  max-width: 1280px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--vl-secondary);
+}
+
+.velto-login-footer-right {
+  display: none;
+}
+
+/* MFA sub-step helpers inside Card */
+.velto-login-qr-box {
+  display: flex;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: #FFFFFF;
+  padding: 12px;
+}
+
+.velto-login-secret-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--input);
+  background-color: var(--muted);
+  padding: 8px 12px;
+}
+
+.velto-login-recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  padding: 12px;
+}
+
+.velto-login-recovery-item {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  padding: 6px 10px;
+  text-align: center;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--foreground);
+}
+
+/* Tablet (768px - 1023px) */
+@media (min-width: 768px) {
+  .velto-login-header {
+    height: 80px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .velto-login-header-brand {
+    display: flex;
+  }
+
+  .velto-login-header-desc {
+    display: inline;
+  }
+
+  .velto-login-main {
+    padding: 40px 32px;
+  }
+
+  .velto-login-container {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 40px;
+  }
+
+  .velto-login-intro {
+    display: flex;
+  }
+
+  .velto-login-form-col {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .velto-login-card-wrap {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .velto-login-mobile-brand {
+    display: none;
+  }
+
+  .velto-login-footer {
+    padding: 16px 32px 24px;
+  }
+
+  .velto-login-footer-inner {
+    flex-direction: row;
+    text-align: left;
+  }
+
+  .velto-login-footer-right {
+    display: block;
+  }
+}
+
+/* Desktop (1024px+) */
+@media (min-width: 1024px) {
+  .velto-login-header {
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+
+  .velto-login-main {
+    padding: 40px 48px;
+  }
+
+  .velto-login-container {
+    grid-template-columns: 55fr 45fr;
+    gap: 64px;
+  }
+
+  .velto-login-h1 {
+    font-size: 42px;
+  }
+
+  .velto-login-lead {
+    font-size: 16px;
+  }
+
+  .velto-login-features {
+    margin-top: 40px;
+  }
+
+  .velto-login-footer {
+    padding: 16px 48px 24px;
+  }
+}
+
+/* Wide Desktop (1280px+) */
+@media (min-width: 1280px) {
+  .velto-login-header {
+    padding-left: 64px;
+    padding-right: 64px;
+  }
+
+  .velto-login-main {
+    padding: 40px 64px;
+  }
+
+  .velto-login-container {
+    gap: 80px;
+  }
+
+  .velto-login-h1 {
+    font-size: 48px;
+  }
+
+  .velto-login-footer {
+    padding: 16px 64px 24px;
+  }
+}

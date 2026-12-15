@@ -109,11 +109,11 @@ export async function POST(req: NextRequest) {
     const { warehouseId, cutoffDate, stocks } = body;
 
     if (!warehouseId) {
-      return NextResponse.json({ error: "Gudang wajib dipilih" }, { status: 400 });
+      return NextResponse.json({ error: "Warehouse is required" }, { status: 400 });
     }
 
     if (!Array.isArray(stocks) || stocks.length === 0) {
-      return NextResponse.json({ error: "Data stok awal tidak boleh kosong" }, { status: 400 });
+      return NextResponse.json({ error: "Initial stock data cannot be empty" }, { status: 400 });
     }
 
     const cutoff = cutoffDate ? new Date(cutoffDate) : new Date();
@@ -178,16 +178,16 @@ export async function POST(req: NextRequest) {
       "SET_INITIAL_STOCK",
       "ItemInitialStock",
       warehouseId,
-      `Atur saldo awal untuk ${results.length} item di gudang ${wh?.name || warehouseId}`
+      `Set initial balance for ${results.length} item(s) at warehouse ${wh?.name || warehouseId}`
     );
 
     return NextResponse.json({
       success: true,
-      message: `Berhasil menyimpan saldo awal untuk ${results.length} item`,
+      message: `Successfully saved initial balance for ${results.length} item(s)`,
       updatedCount: results.length,
     });
   } catch (err: any) {
     console.error("POST /api/stock/initial error:", err);
-    return NextResponse.json({ error: err.message || "Gagal menyimpan saldo awal" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to save initial balance" }, { status: 500 });
   }
 }

@@ -48,9 +48,9 @@ export default async function DevicesPage() {
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Pengaturan Perangkat Terdaftar"
-        subtitle="Daftar browser dan perangkat pengguna yang terhubung untuk menerima Web Push Notifications secara real-time"
-        breadcrumb={["Purchasing", "Perangkat Terdaftar"]}
+        title="Registered Devices Settings"
+        subtitle="List of user browsers and devices connected to receive real-time Web Push Notifications"
+        breadcrumb={["Purchasing", "Registered Devices"]}
       />
 
       {/* KPI Cards */}
@@ -60,7 +60,7 @@ export default async function DevicesPage() {
             <Laptop className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-500">Total Perangkat Aktif</p>
+            <p className="text-xs font-semibold text-slate-500">Total Active Devices</p>
             <p className="text-2xl font-bold text-slate-900 mt-0.5">{devices.length}</p>
           </div>
         </Card>
@@ -70,7 +70,7 @@ export default async function DevicesPage() {
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-500">Pengguna Terhubung</p>
+            <p className="text-xs font-semibold text-slate-500">Connected Users</p>
             <p className="text-2xl font-bold text-slate-900 mt-0.5">{totalUsersWithDevices.length}</p>
           </div>
         </Card>
@@ -80,7 +80,7 @@ export default async function DevicesPage() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-500">Protokol Web Push</p>
+            <p className="text-xs font-semibold text-slate-500">Web Push Protocol</p>
             <p className="text-sm font-bold text-emerald-700 mt-0.5">VAPID &amp; Service Worker</p>
           </div>
         </Card>

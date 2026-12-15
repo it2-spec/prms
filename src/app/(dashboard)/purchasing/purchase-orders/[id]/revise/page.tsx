@@ -39,9 +39,9 @@ async function revisePo(
     },
   });
 
-  if (!po) return { error: "PO tidak ditemukan" };
+  if (!po) return { error: "PO not found" };
   if (["CLOSED", "CANCELLED"].includes(po.status)) {
-    return { error: `PO berstatus ${po.status} tidak dapat direvisi` };
+    return { error: `PO with status ${po.status} cannot be revised` };
   }
 
   const warehouseId = String(formData.get("warehouseId") ?? "").trim();
@@ -54,17 +54,17 @@ async function revisePo(
   const detailsRaw = String(formData.get("details") ?? "[]");
 
   if (!revisionReason) {
-    return { error: "Alasan revisi PO wajib diisi!" };
+    return { error: "PO revision reason is required!" };
   }
 
   let details: { id?: string; itemId: string; qty: number; unitPrice: number }[];
   try {
     details = JSON.parse(detailsRaw);
   } catch {
-    return { error: "Data item tidak valid" };
+    return { error: "Invalid item data" };
   }
 
-  if (!details.length) return { error: "Minimal satu item harus ada di PO" };
+  if (!details.length) return { error: "At least one item is required in the PO" };
 
   // Calculate received quantities per item
   const receivedByItem = new Map<string, number>();
@@ -83,7 +83,7 @@ async function revisePo(
     if (rcv > 0 && d.qty < rcv && d.qty < originalQty) {
       const it = po.details.find((x) => x.itemId === d.itemId)?.item;
       return {
-        error: `Kuantitas item "${it?.name || "Item"}" tidak boleh diturunkan kurang dari jumlah yang sudah diterima gudang (${rcv}).`,
+        error: `Quantity for "${it?.name || "Item"}" cannot be reduced below the quantity already received at the warehouse (${rcv}).`,
       };
     }
   }
@@ -122,7 +122,7 @@ async function revisePo(
   for (const d of toDelete) {
     const rcv = receivedByItem.get(d.itemId) || 0;
     if (rcv > 0) {
-      return { error: `Item yang sudah pernah diterima (${rcv}) tidak dapat dihapus dari PO` };
+      return { error: `An item that has already been received (${rcv}) cannot be removed from the PO` };
     }
   }
 
@@ -145,13 +145,13 @@ async function revisePo(
 
   // 1. Deleted items
   for (const d of toDelete) {
-    itemChanges.push(`Hapus item: [${d.item?.code}] ${d.item?.name} (Qty semula: ${d.qty} ${d.item?.unit || "kg"})`);
+    itemChanges.push(`Removed item: [${d.item?.code}] ${d.item?.name} (Original Qty: ${d.qty} ${d.item?.unit || "kg"})`);
   }
 
   // 2. Added items
   for (const d of toCreate) {
     const it = newItemMap.get(d.itemId);
-    itemChanges.push(`Tambah item baru: [${it?.code || d.itemId}] ${it?.name || "Item"} (Qty: ${d.qty} ${it?.unit || "kg"} @ Rp ${d.unitPrice.toLocaleString("id-ID")})`);
+    itemChanges.push(`Added new item: [${it?.code || d.itemId}] ${it?.name || "Item"} (Qty: ${d.qty} ${it?.unit || "kg"} @ Rp ${d.unitPrice.toLocaleString("id-ID")})`);
   }
 
   // 3. Updated items (Qty & Price)
@@ -161,10 +161,10 @@ async function revisePo(
       if (old.qty !== d.qty) {
         const diff = d.qty - old.qty;
         const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
-        qtyChanges.push(`[${old.itemCode}] ${old.itemName}: Qty diubah dari ${old.qty} menjadi ${d.qty} ${old.unit} (${diffSign} ${old.unit})`);
+        qtyChanges.push(`[${old.itemCode}] ${old.itemName}: Qty changed from ${old.qty} to ${d.qty} ${old.unit} (${diffSign} ${old.unit})`);
       }
       if (old.unitPrice !== d.unitPrice) {
-        priceChanges.push(`[${old.itemCode}] ${old.itemName}: Harga diubah dari Rp ${old.unitPrice.toLocaleString("id-ID")} menjadi Rp ${d.unitPrice.toLocaleString("id-ID")}`);
+        priceChanges.push(`[${old.itemCode}] ${old.itemName}: Price changed from Rp ${old.unitPrice.toLocaleString("id-ID")} to Rp ${d.unitPrice.toLocaleString("id-ID")}`);
       }
     }
   }
@@ -172,33 +172,33 @@ async function revisePo(
   // 4. Metadata diffs
   if (warehouseId && warehouseId !== po.warehouseId) {
     const newWh = await prisma.warehouse.findUnique({ where: { id: warehouseId }, select: { name: true } });
-    metaChanges.push(`Gudang tujuan diubah dari "${po.warehouse?.name ?? "-"}" menjadi "${newWh?.name ?? warehouseId}"`);
+    metaChanges.push(`Destination warehouse changed from "${po.warehouse?.name ?? "-"}" to "${newWh?.name ?? warehouseId}"`);
   }
 
   const oldExpStr = po.expectedDelivery ? po.expectedDelivery.toISOString().slice(0, 10) : "";
   const newExpStr = expectedDelivery ? expectedDelivery.toISOString().slice(0, 10) : "";
   if (oldExpStr !== newExpStr) {
-    metaChanges.push(`Estimasi tanggal kirim diubah dari "${oldExpStr || "-"}" menjadi "${newExpStr || "-"}"`);
+    metaChanges.push(`Expected delivery changed from "${oldExpStr || "-"}" to "${newExpStr || "-"}"`);
   }
 
   if ((po.department || "") !== (department || "")) {
-    metaChanges.push(`Departemen pemohon diubah dari "${po.department || "-"}" menjadi "${department || "-"}"`);
+    metaChanges.push(`Requesting department changed from "${po.department || "-"}" to "${department || "-"}"`);
   }
 
   if ((po.purposeProject || "") !== (purposeProject || "")) {
-    metaChanges.push(`Purpose / Project diubah`);
+    metaChanges.push(`Purpose / Project updated`);
   }
 
   if ((po.notes || "") !== (notes || "")) {
-    metaChanges.push(`Quotation / Catatan PO diperbarui`);
+    metaChanges.push(`Quotation / PO remarks updated`);
   }
 
   // Determine category tags
-  if (itemChanges.length > 0) categories.push("Revisi Item");
-  if (qtyChanges.length > 0) categories.push("Revisi Qty");
-  if (priceChanges.length > 0) categories.push("Revisi Harga");
-  if (metaChanges.length > 0) categories.push("Revisi Data PO");
-  if (categories.length === 0) categories.push("Pembaruan Minor");
+  if (itemChanges.length > 0) categories.push("Item Revision");
+  if (qtyChanges.length > 0) categories.push("Qty Revision");
+  if (priceChanges.length > 0) categories.push("Price Revision");
+  if (metaChanges.length > 0) categories.push("PO Data Revision");
+  if (categories.length === 0) categories.push("Minor Update");
 
   const newRevisionNumber = po.revisionCount + 1;
   const revisionTag = `REV ${String(newRevisionNumber).padStart(2, "0")}`;
@@ -299,7 +299,7 @@ async function revisePo(
     return { redirect: `/purchasing/purchase-orders/${po.id}` };
   } catch (err: any) {
     console.error("Error revising PO:", err);
-    return { error: err.message || "Gagal menyimpan revisi PO" };
+    return { error: err.message || "Failed to save PO revision" };
   }
 }
 
@@ -428,9 +428,9 @@ export default async function RevisePoPage({ params }: { params: Promise<{ id: s
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-12">
       <PageTitle
-        title={`Revisi PO: ${po.poNumber}`}
-        subtitle={`Nomor Dokumen Revisi: ${po.poNumber} ${nextRevisionTag} · Supplier: ${po.supplier.name} · Dibuat ${new Date(po.poDate).toLocaleDateString("id-ID")}`}
-        breadcrumb={["Purchase Orders", po.poNumber, `Revisi (${nextRevisionTag})`]}
+        title={`Revise PO: ${po.poNumber}`}
+        subtitle={`Revision Document No.: ${po.poNumber} ${nextRevisionTag} · Supplier: ${po.supplier.name} · Created ${new Date(po.poDate).toLocaleDateString("id-ID")}`}
+        breadcrumb={["Purchase Orders", po.poNumber, `Revise (${nextRevisionTag})`]}
       />
 
       <ReviseForm

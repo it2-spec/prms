@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const { pos: rawPos } = body;
 
     if (!Array.isArray(rawPos) || rawPos.length === 0) {
-      return NextResponse.json({ error: "Tidak ada data PO untuk disimpan" }, { status: 400 });
+      return NextResponse.json({ error: "No PO data to save" }, { status: 400 });
     }
 
     // Urutkan kronologis dari poDate terlama ke terbaru agar ItemPriceHistory & lastUnitPrice akurat
@@ -439,10 +439,10 @@ export async function POST(req: NextRequest) {
       createdWhCount,
       savedAliasCount,
       priceChanges,
-      message: `Berhasil mengimpor ${createdPoCount} PO (${savedAliasCount} alias tersimpan, ${priceChanges} perubahan harga terdeteksi)`,
+      message: `Successfully imported ${createdPoCount} PO(s) (${savedAliasCount} alias(es) saved, ${priceChanges} price change(s) detected)`,
     });
   } catch (error: any) {
     console.error("Batch commit error:", error);
-    return NextResponse.json({ error: error.message || "Gagal menyimpan batch PO" }, { status: 500 });
+    return NextResponse.json({ error: error.message || "Failed to save PO batch" }, { status: 500 });
   }
 }

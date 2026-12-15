@@ -257,14 +257,14 @@ export default function PoDeliveryReceivingView({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold text-slate-900">
-                Riwayat Pengiriman & Penerimaan
+                Delivery &amp; Receiving History
               </h3>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                {deliveries.length} Pengiriman ({combinedShipments.length} Baris Item)
+                {deliveries.length} {deliveries.length === 1 ? "Delivery" : "Deliveries"} ({combinedShipments.length} Item Rows)
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Pantau seluruh riwayat surat jalan dan barang yang tiba tanpa perlu membuka satu per satu.
+              Monitor all delivery notes and incoming goods history without opening each record individually.
             </p>
           </div>
 
@@ -279,7 +279,7 @@ export default function PoDeliveryReceivingView({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              Tabel Rekapitulasi (Praktis)
+              Summary Table
             </button>
             <button
               onClick={() => setActiveTab("cards")}
@@ -290,7 +290,7 @@ export default function PoDeliveryReceivingView({
               }`}
             >
               <Truck className="w-3.5 h-3.5" />
-              Per Surat Jalan (Kartu)
+              By Delivery Note (Cards)
             </button>
             <button
               onClick={() => setActiveTab("by-item")}
@@ -301,7 +301,7 @@ export default function PoDeliveryReceivingView({
               }`}
             >
               <PackageCheck className="w-3.5 h-3.5" />
-              Per Barang (Matrix)
+              By Item (Matrix)
             </button>
           </div>
         </div>
@@ -312,7 +312,7 @@ export default function PoDeliveryReceivingView({
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari Surat Jalan, No. Delivery, atau nama item..."
+              placeholder="Search Delivery Note, Delivery No., or item name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -326,7 +326,7 @@ export default function PoDeliveryReceivingView({
               onChange={(e) => setSelectedItemId(e.target.value)}
               className="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
-              <option value="all">Semua Barang ({poItems.length})</option>
+              <option value="all">All Items ({poItems.length})</option>
               {poItems.map((item) => (
                 <option key={item.itemId} value={item.itemId}>
                   {item.name} ({item.receivedQty} / {item.qty} {item.unit || "kg"})
@@ -341,8 +341,8 @@ export default function PoDeliveryReceivingView({
               className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 hover:bg-blue-50 rounded"
             >
               {expandedDeliveryIds.size === deliveries.length
-                ? "Tutup Semua Detail"
-                : "Buka Semua Detail"}
+                ? "Collapse All Details"
+                : "Expand All Details"}
             </button>
           )}
         </div>
@@ -355,26 +355,27 @@ export default function PoDeliveryReceivingView({
             <thead className="bg-slate-50 text-slate-600 uppercase tracking-wider font-semibold border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3 text-center w-12">No</th>
-                <th className="px-4 py-3">Surat Jalan</th>
-                <th className="px-4 py-3">Tanggal Kirim</th>
-                <th className="px-4 py-3">Barang (Item)</th>
-                <th className="px-4 py-3 text-right">Qty Terkirim</th>
-                <th className="px-4 py-3 text-right">Qty Diterima</th>
+                <th className="px-4 py-3">Delivery Note</th>
+                <th className="px-4 py-3">Ship Date</th>
+                <th className="px-4 py-3">Item</th>
+                <th className="px-4 py-3 text-right">Delivered Qty</th>
+                <th className="px-4 py-3 text-right">Received Qty</th>
                 <th className="px-4 py-3 text-center">Status</th>
-                <th className="px-4 py-3">Dokumen Terkait</th>
+                <th className="px-4 py-3">Related Documents</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {combinedShipments.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
-                    Tidak ada data pengiriman yang cocok dengan filter.
+                    No delivery records match the current filter.
                   </td>
                 </tr>
               ) : (
                 combinedShipments.map((row, idx) => {
-                  const pkgUnit = row.item.packageUnit || "Pail";
                   const pkgSize = Number(row.item.packageSize ?? 1);
+                  const pkgUnit = (row.item.packageUnit || "").trim();
+                  const hasPackaging = Boolean(pkgUnit && pkgSize > 1);
                   const pkgDelivered =
                     pkgSize > 0
                       ? Math.round((row.qtyDelivered / pkgSize) * 10) / 10
@@ -408,25 +409,31 @@ export default function PoDeliveryReceivingView({
                           {row.item.name}
                         </div>
                         <div className="text-[11px] text-slate-400 font-mono">
-                          {row.item.code} · Spek: 1 {pkgUnit} = {pkgSize}{" "}
-                          {row.item.unit || "kg"}
+                          {row.item.code}
+                          {hasPackaging
+                            ? ` · Spec: 1 ${pkgUnit} = ${pkgSize} ${row.item.unit || "kg"}`
+                            : ` · ${row.item.unit || "Pcs"}`}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap font-medium text-slate-700">
                         <div>
-                          {row.qtyDelivered} {row.item.unit || "kg"}
+                          {row.qtyDelivered} {row.item.unit || "Pcs"}
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          ({pkgDelivered} {pkgUnit})
-                        </div>
+                        {hasPackaging && (
+                          <div className="text-[11px] text-slate-400">
+                            ({pkgDelivered} {pkgUnit})
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-emerald-600">
                         <div>
-                          {row.qtyReceived} {row.item.unit || "kg"}
+                          {row.qtyReceived} {row.item.unit || "Pcs"}
                         </div>
-                        <div className="text-[11px] text-emerald-500 font-normal">
-                          ({pkgReceived} {pkgUnit})
-                        </div>
+                        {hasPackaging && (
+                          <div className="text-[11px] text-emerald-500 font-normal">
+                            ({pkgReceived} {pkgUnit})
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap">
                         <Badge color={statusColor(row.receivingStatus || row.deliveryStatus)}>
@@ -438,7 +445,7 @@ export default function PoDeliveryReceivingView({
                           <Link
                             href={`/purchasing/deliveries/${row.deliveryId}`}
                             className="font-mono text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
-                            title="Buka Delivery"
+                            title="Open Delivery"
                           >
                             {row.deliveryNumber}
                             <ExternalLink className="w-3 h-3 text-slate-400" />
@@ -449,7 +456,7 @@ export default function PoDeliveryReceivingView({
                               <Link
                                 href={`/purchasing/receivings/${row.receivingId}`}
                                 className="font-mono text-emerald-600 hover:text-emerald-800 hover:underline flex items-center gap-1"
-                                title="Buka Receiving"
+                                title="Open Receiving"
                               >
                                 {row.receivingNumber}
                                 <ExternalLink className="w-3 h-3 text-slate-400" />
@@ -467,13 +474,13 @@ export default function PoDeliveryReceivingView({
               <tfoot className="bg-slate-50 font-semibold text-slate-800 border-t border-slate-200">
                 <tr>
                   <td colSpan={4} className="px-4 py-2.5 text-right">
-                    Total Qty Terkirim:
+                    Total Delivered Qty:
                   </td>
                   <td className="px-4 py-2.5 text-right text-blue-700">
                     {totalFilteredDelivered}
                   </td>
                   <td colSpan={3} className="px-4 py-2.5 text-slate-500 font-normal">
-                    (Terhitung dari {combinedShipments.length} baris pengiriman yang tampil)
+                    (Calculated from {combinedShipments.length} displayed shipment rows)
                   </td>
                 </tr>
               </tfoot>
@@ -487,7 +494,7 @@ export default function PoDeliveryReceivingView({
         <div className="p-4 sm:p-5 space-y-3">
           {filteredDeliveries.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
-              Tidak ada delivery yang cocok.
+              No matching deliveries found.
             </div>
           ) : (
             filteredDeliveries.map((dlv) => {
@@ -522,7 +529,7 @@ export default function PoDeliveryReceivingView({
                             {dlv.deliveryNumber}
                           </span>
                           <span className="bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded font-mono font-medium">
-                            SJ: {dlv.suratJalan}
+                            DN: {dlv.suratJalan}
                           </span>
                           <Badge color={statusColor(dlv.status)}>
                             {dlv.status}
@@ -531,11 +538,11 @@ export default function PoDeliveryReceivingView({
                         <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            Kirim: {formatDateOnly(dlv.shipDate)}
+                            Shipped: {formatDateOnly(dlv.shipDate)}
                           </span>
                           <span>·</span>
                           <span className="font-medium text-slate-700">
-                            {dlv.details.length} Jenis Barang (Total {totalItemsInDlv})
+                            {dlv.details.length} {dlv.details.length === 1 ? "Item" : "Items"} (Total {totalItemsInDlv})
                           </span>
                         </div>
                       </div>
@@ -559,7 +566,7 @@ export default function PoDeliveryReceivingView({
                         onClick={(e) => e.stopPropagation()}
                         className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 hover:bg-blue-50 rounded flex items-center gap-1 shrink-0"
                       >
-                        Detail Halaman <ExternalLink className="w-3 h-3" />
+                        View Details <ExternalLink className="w-3 h-3" />
                       </Link>
                     </div>
                   </div>
@@ -570,16 +577,17 @@ export default function PoDeliveryReceivingView({
                       <table className="w-full text-left text-xs border border-slate-100 rounded">
                         <thead className="bg-slate-50 text-slate-500 font-semibold">
                           <tr>
-                            <th className="px-3 py-2">Barang</th>
-                            <th className="px-3 py-2 text-right">Qty Terkirim</th>
-                            <th className="px-3 py-2 text-right">Konversi Kemasan</th>
-                            <th className="px-3 py-2 text-right">Harga Satuan</th>
+                            <th className="px-3 py-2">Item</th>
+                            <th className="px-3 py-2 text-right">Delivered Qty</th>
+                            <th className="px-3 py-2 text-right">Package Conversion</th>
+                            <th className="px-3 py-2 text-right">Unit Price</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {dlv.details.map((det) => {
-                            const pkgUnit = det.item.packageUnit || "Pail";
                             const pkgSize = Number(det.item.packageSize ?? 1);
+                            const pkgUnit = (det.item.packageUnit || "").trim();
+                            const hasPackaging = Boolean(pkgUnit && pkgSize > 1);
                             const pkgQty =
                               pkgSize > 0
                                 ? Math.round((det.qty / pkgSize) * 100) / 100
@@ -594,10 +602,12 @@ export default function PoDeliveryReceivingView({
                                   </div>
                                 </td>
                                 <td className="px-3 py-2 text-right font-semibold text-slate-700">
-                                  {det.qty} {det.item.unit || "kg"}
+                                  {det.qty} {det.item.unit || "Pcs"}
                                 </td>
                                 <td className="px-3 py-2 text-right text-slate-500">
-                                  {pkgQty} {pkgUnit} (1 {pkgUnit} = {pkgSize} {det.item.unit || "kg"})
+                                  {hasPackaging
+                                    ? `${pkgQty} ${pkgUnit} (1 ${pkgUnit} = ${pkgSize} ${det.item.unit || "kg"})`
+                                    : "—"}
                                 </td>
                                 <td className="px-3 py-2 text-right text-slate-600">
                                   {formatMoney(det.unitPrice, currencyCode)}
@@ -639,18 +649,21 @@ export default function PoDeliveryReceivingView({
                       {poItem.name}
                     </h4>
                     <span className="text-xs text-slate-400 font-mono">
-                      {poItem.code} · Kemasan: 1 {poItem.packageUnit || "Pail"} = {poItem.packageSize ?? 1} {poItem.unit || "kg"}
+                      {poItem.code}
+                      {poItem.packageUnit && poItem.packageSize && poItem.packageSize > 1
+                        ? ` · Package: 1 ${poItem.packageUnit} = ${poItem.packageSize} ${poItem.unit || "kg"}`
+                        : ` · ${poItem.unit || "Pcs"}`}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <div className="text-xs font-semibold text-emerald-600">
-                        {totalRecv} / {poItem.qty} {poItem.unit || "kg"} ({percent}%)
+                        {totalRecv} / {poItem.qty} {poItem.unit || "Pcs"} ({percent}%)
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {poItem.packageSize && poItem.packageSize > 0
-                          ? `${Math.floor(totalRecv / poItem.packageSize)} / ${Math.round(poItem.qty / poItem.packageSize)} ${poItem.packageUnit || "Pail"}`
+                        {poItem.packageUnit && poItem.packageSize && poItem.packageSize > 1
+                          ? `${Math.floor(totalRecv / poItem.packageSize)} / ${Math.round(poItem.qty / poItem.packageSize)} ${poItem.packageUnit}`
                           : ""}
                       </div>
                     </div>
@@ -668,17 +681,19 @@ export default function PoDeliveryReceivingView({
                 {/* Shipments timeline breakdown */}
                 <div className="mt-3">
                   <div className="text-xs font-semibold text-slate-600 mb-2">
-                    Rincian {itemShipments.length} Pengiriman:
+                    Breakdown of {itemShipments.length} {itemShipments.length === 1 ? "Delivery" : "Deliveries"}:
                   </div>
 
                   {itemShipments.length === 0 ? (
                     <div className="text-xs text-slate-400 italic py-2">
-                      Belum ada catatan pengiriman untuk item ini.
+                      No delivery records for this item yet.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                       {itemShipments.map((s, sIdx) => {
                         const pkgSize = Number(s.item.packageSize ?? 1);
+                        const pkgUnit = (s.item.packageUnit || "").trim();
+                        const hasPackaging = Boolean(pkgUnit && pkgSize > 1);
                         const pkgs =
                           pkgSize > 0
                             ? Math.round((s.qtyDelivered / pkgSize) * 10) / 10
@@ -700,11 +715,13 @@ export default function PoDeliveryReceivingView({
                             </div>
                             <div className="text-right">
                               <span className="font-bold text-emerald-600">
-                                +{s.qtyDelivered} {s.item.unit || "kg"}
+                                +{s.qtyDelivered} {s.item.unit || "Pcs"}
                               </span>
-                              <div className="text-[10px] text-slate-400">
-                                ({pkgs} {s.item.packageUnit || "Pail"})
-                              </div>
+                              {hasPackaging && (
+                                <div className="text-[10px] text-slate-400">
+                                  ({pkgs} {pkgUnit})
+                                </div>
+                              )}
                             </div>
                           </div>
                         );

@@ -29,6 +29,7 @@ import {
   Save,
   ArrowRight,
   Truck,
+  X,
 } from "lucide-react";
 import { Card, PageTitle, Badge } from "@/components/ui";
 
@@ -48,7 +49,7 @@ type ReconcileItem = {
   completionPct: number;
   status: "COMPLETE" | "PARTIAL" | "PENDING";
   suratJalans: string[];
-  matchType?: "EXACT" | "FUZZY" | "ALIAS" | "NONE";
+  matchType?: "EXACT" | "FUZZY" | "ALIAS" | "QTY_MATCH" | "NONE";
   matchScore?: number;
   incomingDescription?: string | null;
   incomingCode?: string | null;
@@ -126,6 +127,7 @@ type Summary = {
   pendingPOs: number;
   discrepancyPOs: number;
   fuzzyMatchedCount?: number;
+  qtyMatchedCount?: number;
   unmatchedIncomingCount?: number;
   pendingInputPOs?: number;
   alreadyInputtedPOs?: number;
@@ -141,24 +143,36 @@ type UnmatchedIncomingSummaryRow = {
   suggestedPoItems: Array<{ itemId: string; code: string; name: string }>;
 };
 
+type QtyAliasProposal = {
+  key: string;
+  incomingCode: string;
+  incomingDescription: string;
+  targetItemId: string;
+  targetItemCode: string;
+  targetItemName: string;
+  poCount: number;
+  samplePoNumbers: string[];
+};
+
 type ReconcileResult = {
   summary: Summary;
   reconciled: ReconciledPO[];
   notInDB: string[];
   unmatchedIncomingSummary?: UnmatchedIncomingSummaryRow[];
+  qtyAliasProposals?: QtyAliasProposal[];
 };
 
 const STATUS_CONFIG = {
-  CLOSED: { label: "Selesai (CLOSED)", color: "green" as const, icon: CheckCircle2 },
-  PARTIAL: { label: "Sebagian (ON PROGRESS)", color: "amber" as const, icon: Clock },
-  PENDING: { label: "Belum Terkirim", color: "blue" as const, icon: Clock },
-  NO_INCOMING: { label: "Tidak Ada Incoming", color: "slate" as const, icon: XCircle },
+  CLOSED: { label: "Completed (CLOSED)", color: "green" as const, icon: CheckCircle2 },
+  PARTIAL: { label: "Partial (IN PROGRESS)", color: "amber" as const, icon: Clock },
+  PENDING: { label: "Not Delivered", color: "blue" as const, icon: Clock },
+  NO_INCOMING: { label: "No Incoming", color: "slate" as const, icon: XCircle },
 };
 
 const ITEM_STATUS_CONFIG = {
-  COMPLETE: { label: "Selesai", color: "green" as const },
-  PARTIAL: { label: "Sebagian", color: "amber" as const },
-  PENDING: { label: "Belum", color: "slate" as const },
+  COMPLETE: { label: "Complete", color: "green" as const },
+  PARTIAL: { label: "Partial", color: "amber" as const },
+  PENDING: { label: "Pending", color: "slate" as const },
 };
 
 export default function ReconcilePOPage() {
@@ -185,6 +199,10 @@ export default function ReconcilePOPage() {
   const [bulkAliasTargets, setBulkAliasTargets] = useState<Record<string, string>>({});
   const [bulkAliasFilter, setBulkAliasFilter] = useState<string>("");
   const [bulkSavingAliases, setBulkSavingAliases] = useState(false);
+  const [savingQtyAliases, setSavingQtyAliases] = useState(false);
+  const [savedQtyAliasesDone, setSavedQtyAliasesDone] = useState(false);
+  const [dismissedProposalKeys, setDismissedProposalKeys] = useState<string[]>([]);
+  const [showQtyProposalPanel, setShowQtyProposalPanel] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -218,6 +236,9 @@ export default function ReconcilePOPage() {
     setResult(null);
     setCommittedPoMap({});
     setBulkAliasTargets({});
+    setSavedQtyAliasesDone(false);
+    setDismissedProposalKeys([]);
+    setShowQtyProposalPanel(true);
 
     try {
       const fd = new FormData();
@@ -233,7 +254,7 @@ export default function ReconcilePOPage() {
 
       const data = await res.json();
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal memproses rekonsiliasi");
+        setError(data.error || "Failed to process reconciliation");
         return;
       }
 
@@ -265,7 +286,7 @@ export default function ReconcilePOPage() {
 
       setExpandedPOs(expanded);
     } catch {
-      setError("Gagal terhubung ke server.");
+      setError("Failed to connect to the server.");
     } finally {
       setLoading(false);
     }
@@ -283,7 +304,7 @@ export default function ReconcilePOPage() {
     if (!result?.unmatchedIncomingSummary?.length) return;
     const entries = result.unmatchedIncomingSummary.filter((row) => bulkAliasTargets[row.key]);
     if (entries.length === 0) {
-      setError("Pilih minimal satu Master Item tujuan sebelum menyimpan alias.");
+      setError("Select at least one target Master Item before saving aliases.");
       return;
     }
 
@@ -305,20 +326,108 @@ export default function ReconcilePOPage() {
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          throw new Error(body.error || `Gagal menyimpan alias untuk ${row.description}`);
+          throw new Error(body.error || `Failed to save alias for ${row.description}`);
         }
       }
 
       setAliasSavedNotice(
-        `${entries.length} alias barang berhasil disimpan permanen ke database. Memproses ulang rekonsiliasi...`,
+        `${entries.length} item alias(es) permanently saved to database. Re-running reconciliation...`,
       );
       if (uploadedFile) {
         await runReconcile(uploadedFile);
       }
     } catch (err: any) {
-      setError(err?.message || "Gagal menyimpan mapping alias massal.");
+      setError(err?.message || "Failed to save bulk alias mappings.");
     } finally {
       setBulkSavingAliases(false);
+    }
+  }
+
+  const activeProposals = (result?.qtyAliasProposals || []).filter(
+    (p) => !dismissedProposalKeys.includes(p.key)
+  );
+
+  async function handleSaveQtyAliasProposals() {
+    if (!result || activeProposals.length === 0) return;
+
+    const batch = activeProposals.map((p) => {
+      const keys = [p.incomingDescription.trim().toUpperCase()];
+      if (
+        p.incomingCode &&
+        !p.incomingCode.toUpperCase().includes("DLV") &&
+        !p.incomingCode.toUpperCase().includes("/DN/")
+      ) {
+        keys.push(p.incomingCode.trim().toUpperCase());
+      }
+      return {
+        incomingKeys: keys,
+        targetItemId: p.targetItemId,
+      };
+    });
+
+    setSavingQtyAliases(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/import/reconcile-po/alias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batch }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        throw new Error(data.error || "Failed to save automatic alias suggestions.");
+      }
+
+      const savedDescSet = new Set(
+        activeProposals.map((p) => p.incomingDescription.trim().toUpperCase())
+      );
+      const savedCodeSet = new Set(
+        activeProposals
+          .map((p) => p.incomingCode?.trim().toUpperCase())
+          .filter(Boolean)
+      );
+
+      setResult((prev) => {
+        if (!prev) return prev;
+        const updatedReconciled = prev.reconciled.map((po) => ({
+          ...po,
+          items: po.items.map((it) => {
+            if (it.matchType !== "QTY_MATCH") return it;
+            const descMatch =
+              it.incomingDescription &&
+              savedDescSet.has(it.incomingDescription.trim().toUpperCase());
+            const codeMatch =
+              it.incomingCode &&
+              savedCodeSet.has(it.incomingCode.trim().toUpperCase());
+            if (descMatch || codeMatch) {
+              return { ...it, matchType: "ALIAS" as const, matchScore: 100 };
+            }
+            return it;
+          }),
+        }));
+
+        return {
+          ...prev,
+          reconciled: updatedReconciled,
+          summary: {
+            ...prev.summary,
+            qtyMatchedCount: updatedReconciled.reduce(
+              (acc, po) => acc + po.items.filter((i) => i.matchType === "QTY_MATCH").length,
+              0
+            ),
+          },
+        };
+      });
+
+      setSavedQtyAliasesDone(true);
+      setAliasSavedNotice(
+        `${activeProposals.length} alias pair(s) from Qty Match permanently saved to Master ItemAlias.`
+      );
+      setTimeout(() => setAliasSavedNotice(null), 6000);
+    } catch (err: any) {
+      setError(err?.message || "Failed to save automatic alias suggestions.");
+    } finally {
+      setSavingQtyAliases(false);
     }
   }
 
@@ -512,10 +621,10 @@ export default function ReconcilePOPage() {
 
     if (autoResolvedCount > 0) {
       setAliasSavedNotice(
-        `⚡ Alias "${unmatchedItem.description}" berhasil disimpan! Otomatis menghubungkan ${autoResolvedCount} item sejenis di ${affectedOtherPOs} PO lainnya.`
+        `⚡ Alias "${unmatchedItem.description}" saved! Automatically linked ${autoResolvedCount} similar item(s) across ${affectedOtherPOs} other PO(s).`
       );
     } else {
-      setAliasSavedNotice(`⚡ Alias "${unmatchedItem.description}" berhasil disimpan dan akan otomatis terdeteksi untuk file selanjutnya.`);
+      setAliasSavedNotice(`⚡ Alias "${unmatchedItem.description}" saved and will auto-match in future files.`);
     }
     setTimeout(() => setAliasSavedNotice(null), 5000);
   }
@@ -598,7 +707,7 @@ export default function ReconcilePOPage() {
     }
 
     if (posToCommit.length === 0) {
-      alert("Tidak ada incoming baru yang perlu diinput ke database.");
+      alert("No new incoming items need to be saved to the database.");
       return;
     }
 
@@ -608,7 +717,7 @@ export default function ReconcilePOPage() {
 
     if (hasDiscrepancies) {
       const confirmCommit = window.confirm(
-        "Perhatian: Masih ada beberapa item yang belum cocok / beda nama.\nItem yang belum cocok tidak akan diinput ke penerimaan PO hingga Anda memasangkannya.\n\nApakah Anda tetap ingin melanjutkan simpan ke database?"
+        "Notice: Some items are still unmatched / have different names.\nUnmatched items will not be recorded in PO receiving until you pair them.\n\nDo you want to continue saving to the database anyway?"
       );
       if (!confirmCommit) return;
     }
@@ -625,7 +734,7 @@ export default function ReconcilePOPage() {
 
       const data = await res.json();
       if (!res.ok || data.error) {
-        setError(data.error || "Gagal menyimpan data incoming");
+        setError(data.error || "Failed to save incoming data");
         return;
       }
 
@@ -642,7 +751,7 @@ export default function ReconcilePOPage() {
       setCommittedPoMap(updatedMap);
 
       if (data.errorCount > 0 && data.errors?.length > 0) {
-        setError(`Sebagian PO gagal disimpan (${data.errorCount} kendala):\n${data.errors.slice(0, 5).join("\n")}`);
+        setError(`Some POs failed to save (${data.errorCount} issue(s)):\n${data.errors.slice(0, 5).join("\n")}`);
       }
 
       setCommitSuccessModal({
@@ -651,7 +760,7 @@ export default function ReconcilePOPage() {
         createdReceivings: data.createdReceivings,
       });
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat menyimpan data");
+      setError(err.message || "An error occurred while saving data");
     } finally {
       setCommitting(false);
     }
@@ -689,16 +798,16 @@ export default function ReconcilePOPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageTitle
-        title="Rekonsiliasi & Input Incoming PO"
-        subtitle="Cocokkan data pengiriman di Excel dengan PO di database, lalu simpan penerimaan ke sistem"
-        breadcrumb={["Purchase Orders", "Rekonsiliasi"]}
+        title="PO Incoming Reconciliation & Entry"
+        subtitle="Match Excel delivery data against POs in the database, then save receiving records to the system"
+        breadcrumb={["Purchase Orders", "Reconciliation"]}
         action={
           <div className="flex items-center gap-2">
             <button
               onClick={() => router.push("/purchasing/purchase-orders")}
               className="btn btn-light text-xs gap-1.5"
             >
-              <ArrowLeft className="w-4 h-4" /> Kembali ke PO
+              <ArrowLeft className="w-4 h-4" /> Back to POs
             </button>
             {result && (
               <button
@@ -713,14 +822,14 @@ export default function ReconcilePOPage() {
               >
                 <Save className="w-4 h-4" />
                 {committing
-                  ? "Menyimpan..."
+                  ? "Saving..."
                   : mainTab === "PENDING"
                   ? pendingInputCount > 0
-                    ? `Input Incoming Belum Terinput (${pendingInputCount} PO) ke Database`
-                    : "Semua Incoming Sudah Diinput"
+                    ? `Record Unsaved Incoming (${pendingInputCount} PO) to Database`
+                    : "All Incoming Recorded"
                   : mainTab === "ALREADY_INPUTTED"
-                  ? `Input Terpilih ke Database`
-                  : `Input Semua Incoming (${result.reconciled.length} PO) ke Database`}
+                  ? `Record Selected to Database`
+                  : `Record All Incoming (${result.reconciled.length} PO) to Database`}
               </button>
             )}
           </div>
@@ -734,14 +843,14 @@ export default function ReconcilePOPage() {
             <FileSpreadsheet className="w-6 h-6" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-slate-800 text-sm">Upload File Incoming (Penerimaan Barang)</h3>
+            <h3 className="font-bold text-slate-800 text-sm">Upload Incoming File (Goods Receipt)</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Format: <code className="bg-slate-100 px-1 rounded text-[11px]">incoming new purchasing.xlsx</code>
-              {" "} - Sistem mencocokkan otomatis berdasarkan KODE item, nama part, dan riwayat alias di database.
+              {" "} - The system automatically matches by item CODE, part name, and saved alias history in the database.
             </p>
             {uploadedFile && (
               <p className="text-[11px] font-medium text-indigo-700 mt-1">
-                File aktif: {uploadedFile.name}
+                Active file: {uploadedFile.name}
               </p>
             )}
           </div>
@@ -765,7 +874,7 @@ export default function ReconcilePOPage() {
                   disabled={loading}
                   className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs font-medium text-slate-800 focus:border-[#14213D] focus:outline-none"
                 >
-                  <option value="">Semua Supplier ({masterSuppliers.length})</option>
+                  <option value="">All Suppliers ({masterSuppliers.length})</option>
                   {masterSuppliers.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.code})
@@ -788,7 +897,7 @@ export default function ReconcilePOPage() {
                 className={`btn btn-primary text-sm px-5 py-2 gap-2 cursor-pointer whitespace-nowrap ${loading ? "opacity-50 pointer-events-none" : ""}`}
               >
                 <Upload className="w-4 h-4" />
-                {loading ? "Menganalisis..." : result ? "Upload Ulang File" : "Pilih File Incoming"}
+                {loading ? "Analyzing..." : result ? "Re-upload File" : "Select Incoming File"}
               </label>
             </div>
           </div>
@@ -810,6 +919,94 @@ export default function ReconcilePOPage() {
 
       {result && (
         <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Panel Preview Usulan Alias Otomatis dari Cocok Qty (1-to-1) */}
+          {activeProposals.length > 0 && !savedQtyAliasesDone && (
+            <div className="rounded-2xl border border-indigo-500/30 bg-card text-card-foreground shadow-xs overflow-hidden">
+              <div className="flex flex-col gap-3 border-b border-border bg-indigo-500/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => setShowQtyProposalPanel((v) => !v)}
+                  className="text-left flex items-start gap-2.5 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                      <span>Auto-Alias Suggestions from Qty Match ({activeProposals.length} Item(s))</span>
+                      {showQtyProposalPanel ? (
+                        <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                      )}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Pairs automatically detected from 1-to-1 PO Qty = Incoming Qty matches. Save to the Alias dictionary so future PO reconciliations auto-match immediately.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={savingQtyAliases}
+                  onClick={handleSaveQtyAliasProposals}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white shadow-xs shrink-0 transition"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>
+                    {savingQtyAliases
+                      ? "Saving..."
+                      : `Save All Aliases to Master (${activeProposals.length})`}
+                  </span>
+                </button>
+              </div>
+
+              {showQtyProposalPanel && (
+                <div className="max-h-72 overflow-y-auto divide-y divide-border">
+                  {activeProposals.map((p) => (
+                    <div
+                      key={p.key}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3 bg-card text-xs"
+                    >
+                      <div className="min-w-0 flex-1 flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground break-words">
+                          {p.incomingDescription}
+                        </span>
+                        {p.incomingCode && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground border border-border">
+                            {p.incomingCode}
+                          </span>
+                        )}
+                        <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 break-words">
+                          {p.targetItemCode ? `[${p.targetItemCode}] ` : ""}
+                          {p.targetItemName}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span
+                          className="rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300"
+                          title={p.samplePoNumbers.join(", ")}
+                        >
+                          {p.poCount} PO
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDismissedProposalKeys((prev) => [...prev, p.key])
+                          }
+                          title="Exclude this pair"
+                          className="p-1 rounded-lg text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Panel Bulk Alias Mapping untuk Nama Barang Incoming Belum Terpetakan */}
           {result.unmatchedIncomingSummary && result.unmatchedIncomingSummary.length > 0 && (
             <Card bodyClassName="!p-0" className="border-amber-200">
@@ -817,10 +1014,10 @@ export default function ReconcilePOPage() {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Link2 className="w-4 h-4 text-[#D97706]" />
-                    Nama Barang Incoming Belum Terpetakan ({result.unmatchedIncomingSummary.length} nama unik)
+                    Unmapped Incoming Item Names ({result.unmatchedIncomingSummary.length} unique name(s))
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Petakan sekali ke Master Item / item PO agar tersimpan permanen di ItemAlias dan otomatis cocok pada rekonsiliasi berikutnya.
+                    Map once to a Master Item / PO item so it is permanently saved in ItemAlias and automatically matched on future reconciliations.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -830,7 +1027,7 @@ export default function ReconcilePOPage() {
                       type="text"
                       value={bulkAliasFilter}
                       onChange={(e) => setBulkAliasFilter(e.target.value)}
-                      placeholder="Filter dropdown Master Item..."
+                      placeholder="Filter Master Item dropdown..."
                       className="rounded-lg border border-amber-200 bg-white pl-8 pr-2.5 py-1.5 text-xs"
                     />
                   </div>
@@ -845,8 +1042,8 @@ export default function ReconcilePOPage() {
                   >
                     <Save className="w-3.5 h-3.5 text-[#F59E0B]" />
                     {bulkSavingAliases
-                      ? "Menyimpan & Rekonsiliasi..."
-                      : `Simpan Mapping (${Object.values(bulkAliasTargets).filter(Boolean).length}) & Rekonsiliasi Ulang`}
+                      ? "Saving & Reconciling..."
+                      : `Save Mapping (${Object.values(bulkAliasTargets).filter(Boolean).length}) & Re-reconcile`}
                   </button>
                 </div>
               </div>
@@ -878,8 +1075,8 @@ export default function ReconcilePOPage() {
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          Muncul di {row.poNumbers.length} PO ({row.poNumbers.slice(0, 3).join(", ")}
-                          {row.poNumbers.length > 3 ? ", ..." : ""}) | Total Qty Incoming:{" "}
+                          Appears in {row.poNumbers.length} PO(s) ({row.poNumbers.slice(0, 3).join(", ")}
+                          {row.poNumbers.length > 3 ? ", ..." : ""}) | Total Incoming Qty:{" "}
                           <strong>{row.totalReceivedQty.toLocaleString("id-ID")}</strong>
                         </div>
                       </div>
@@ -895,9 +1092,9 @@ export default function ReconcilePOPage() {
                           }
                           className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
                         >
-                          <option value="">-- Pilih Master Item Tujuan --</option>
+                          <option value="">-- Select Target Master Item --</option>
                           {row.suggestedPoItems.length > 0 && (
-                            <optgroup label="Kandidat Item di PO Terkait">
+                            <optgroup label="Candidate Items in Related POs">
                               {row.suggestedPoItems.map((cand) => (
                                 <option key={`cand-${cand.itemId}`} value={cand.itemId}>
                                   [PO] {cand.code ? `[${cand.code}] ` : ""}{cand.name}
@@ -905,7 +1102,7 @@ export default function ReconcilePOPage() {
                               ))}
                             </optgroup>
                           )}
-                          <optgroup label="Semua Master Item">
+                          <optgroup label="All Master Items">
                             {filteredMaster.map((m) => (
                               <option key={m.id} value={m.id}>
                                 [{m.code}] {m.name} {m.unit ? `(${m.unit})` : ""}
@@ -931,23 +1128,24 @@ export default function ReconcilePOPage() {
                 <div className="font-semibold text-slate-900">
                   {pendingInputCount > 0 ? (
                     <span>
-                      Fokus: Menampilkan <strong className="text-indigo-600">{pendingInputCount} PO</strong> dengan incoming yang <span className="underline decoration-indigo-400 font-bold">belum terinput</span> ke database.
+                      Focus: Showing <strong className="text-indigo-600">{pendingInputCount} PO(s)</strong> with incoming items{" "}
+                      <span className="underline decoration-indigo-400 font-bold">not yet recorded</span> in the database.
                     </span>
                   ) : (
                     <span className="text-emerald-700 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Semua incoming dari file ini sudah selesai / pernah diinput sebelumnya ke database.
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> All incoming items from this file are already completed / previously recorded in the database.
                     </span>
                   )}
                 </div>
                 <div className="text-[11px] text-slate-500">
                   {alreadyInputtedCount > 0 && (
                     <span>
-                      Sebanyak <strong>{alreadyInputtedCount} PO</strong> yang sebelumnya sudah selesai / sudah pernah diinput dipisahkan ke sub-menu terpisah agar Anda dapat fokus.
+                      <strong>{alreadyInputtedCount} PO(s)</strong> that were already completed / previously recorded have been moved to a separate sub-menu so you can stay focused.
                     </span>
                   )}
                   {result.summary.dbPOsWithoutIncoming > 0 && (
                     <span className="ml-1">
-                      ({result.summary.dbPOsWithoutIncoming} PO lain di DB tanpa incoming disembunyikan).
+                      ({result.summary.dbPOsWithoutIncoming} other PO(s) in the DB without incoming items are hidden).
                     </span>
                   )}
                 </div>
@@ -962,7 +1160,7 @@ export default function ReconcilePOPage() {
                 className="py-2 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-xs"
               >
                 <Save className="w-3.5 h-3.5" />
-                {committing ? "Menyimpan..." : `Input ${pendingInputCount} PO Belum Terinput`}
+                {committing ? "Saving..." : `Record ${pendingInputCount} Unsaved PO(s)`}
               </button>
             )}
           </div>
@@ -983,15 +1181,15 @@ export default function ReconcilePOPage() {
             >
               <div className="flex items-center justify-between text-indigo-700 text-xs font-semibold mb-2">
                 <span className="flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-indigo-600" /> Belum Terinput (Fokus)
+                  <Clock className="w-4 h-4 text-indigo-600" /> Not Yet Recorded (Focus)
                 </span>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">
-                  Prioritas
+                  Priority
                 </span>
               </div>
               <p className="text-2xl font-bold text-indigo-950">{pendingInputCount}</p>
               <p className="text-[11px] text-indigo-600 mt-1 font-medium">
-                {pendingInputCount > 0 ? "Perlu diinput ke sistem" : "Semua sudah terinput"}
+                {pendingInputCount > 0 ? "Needs to be recorded in system" : "All recorded"}
               </p>
             </div>
 
@@ -1010,12 +1208,12 @@ export default function ReconcilePOPage() {
               }}
             >
               <div className="flex items-center gap-2 text-rose-700 text-xs font-semibold mb-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600" /> Perlu Koreksi Nama
+                <AlertTriangle className="w-4 h-4 text-rose-600" /> Needs Name Correction
               </div>
               <p className="text-2xl font-bold text-rose-800">
                 {pendingInputList.filter((p) => (p.unmatchedIncomingItems?.length || 0) > 0 || (p.discrepancyCount || 0) > 0).length}
               </p>
-              <p className="text-[11px] text-rose-600 mt-1">Item incoming tak cocok</p>
+              <p className="text-[11px] text-rose-600 mt-1">Unmatched incoming items</p>
             </div>
 
             {/* Card 3: Siap Input Lengkap */}
@@ -1031,12 +1229,12 @@ export default function ReconcilePOPage() {
               }}
             >
               <div className="flex items-center gap-2 text-emerald-700 text-xs font-semibold mb-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Siap Input Lengkap
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Ready for Full Entry
               </div>
               <p className="text-2xl font-bold text-emerald-800">
                 {pendingInputList.filter((p) => p.reconcileStatus === "CLOSED").length}
               </p>
-              <p className="text-[11px] text-emerald-600 mt-1">100% item terpenuhi</p>
+              <p className="text-[11px] text-emerald-600 mt-1">100% of items fulfilled</p>
             </div>
 
             {/* Card 4: Sudah Selesai / Terinput Sebelumnya */}
@@ -1053,14 +1251,14 @@ export default function ReconcilePOPage() {
             >
               <div className="flex items-center justify-between text-slate-600 text-xs font-semibold mb-2">
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-slate-500" /> Sudah Selesai / Terinput
+                  <CheckCircle2 className="w-4 h-4 text-slate-500" /> Completed / Recorded
                 </span>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700">
                   Sub Menu
                 </span>
               </div>
               <p className="text-2xl font-bold text-slate-800">{alreadyInputtedCount}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Tersimpan di sub menu terpisah</p>
+              <p className="text-[11px] text-slate-500 mt-1">Grouped in separate sub-menu</p>
             </div>
           </div>
 
@@ -1080,7 +1278,7 @@ export default function ReconcilePOPage() {
                 }`}
               >
                 <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Incoming Belum Terinput</span>
+                <span>Unsaved Incoming</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   mainTab === "PENDING"
                     ? "bg-indigo-100 text-indigo-800"
@@ -1103,7 +1301,7 @@ export default function ReconcilePOPage() {
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Sudah Pernah Diinput / Selesai</span>
+                <span>Previously Recorded / Completed</span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   mainTab === "ALREADY_INPUTTED"
                     ? "bg-emerald-100 text-emerald-800"
@@ -1125,7 +1323,7 @@ export default function ReconcilePOPage() {
                     : "text-slate-500 hover:text-slate-700"
                 }`}
               >
-                <span>Semua ({result.reconciled.length})</span>
+                <span>All ({result.reconciled.length})</span>
               </button>
             </div>
 
@@ -1133,15 +1331,15 @@ export default function ReconcilePOPage() {
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[11px] text-slate-400 font-medium">Filter:</span>
               {[
-                { id: "ALL", label: `Semua (${tabScopedPOs.length})` },
+                { id: "ALL", label: `All (${tabScopedPOs.length})` },
                 {
                   id: "DISCREPANCY",
-                  label: `Beda Nama (${tabScopedPOs.filter((p) => (p.unmatchedIncomingItems?.length || 0) > 0 || (p.discrepancyCount || 0) > 0).length})`,
+                  label: `Name Mismatch (${tabScopedPOs.filter((p) => (p.unmatchedIncomingItems?.length || 0) > 0 || (p.discrepancyCount || 0) > 0).length})`,
                   alert: tabScopedPOs.some((p) => (p.unmatchedIncomingItems?.length || 0) > 0 || (p.discrepancyCount || 0) > 0),
                 },
-                { id: "CLOSED", label: `Lengkap (${tabScopedPOs.filter((p) => p.reconcileStatus === "CLOSED").length})` },
-                { id: "PARTIAL", label: `Sebagian (${tabScopedPOs.filter((p) => p.reconcileStatus === "PARTIAL").length})` },
-                { id: "PENDING", label: `Belum Ada (${tabScopedPOs.filter((p) => p.reconcileStatus === "PENDING").length})` },
+                { id: "CLOSED", label: `Complete (${tabScopedPOs.filter((p) => p.reconcileStatus === "CLOSED").length})` },
+                { id: "PARTIAL", label: `Partial (${tabScopedPOs.filter((p) => p.reconcileStatus === "PARTIAL").length})` },
+                { id: "PENDING", label: `None Yet (${tabScopedPOs.filter((p) => p.reconcileStatus === "PENDING").length})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -1180,9 +1378,9 @@ export default function ReconcilePOPage() {
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-emerald-950 text-sm">Semua Incoming Sudah Selesai / Terinput!</h4>
+                    <h4 className="font-bold text-emerald-950 text-sm">All Incoming Already Completed / Recorded!</h4>
                     <p className="text-xs text-emerald-700 max-w-md mx-auto mt-1">
-                      Seluruh pengiriman barang pada file ini sebelumnya sudah tercatat atau sudah berstatus selesai di database.
+                      All goods deliveries in this file have already been recorded or marked as completed in the database.
                     </p>
                   </div>
                   <button
@@ -1193,12 +1391,12 @@ export default function ReconcilePOPage() {
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Buka Sub Menu: Sudah Pernah Diinput ({alreadyInputtedCount} PO)
+                    <Eye className="w-3.5 h-3.5" /> Open Sub Menu: Previously Recorded ({alreadyInputtedCount} PO)
                   </button>
                 </div>
               ) : (
                 <div className="text-center py-12 text-slate-400 text-sm bg-white rounded-xl border border-slate-200">
-                  Tidak ada PO dengan filter ini.
+                  No POs match this filter.
                 </div>
               )
             )}
@@ -1210,6 +1408,7 @@ export default function ReconcilePOPage() {
               const unmatchedCount = po.unmatchedIncomingItems?.length ?? 0;
               const fuzzyCount = po.items.filter((i) => i.matchType === "FUZZY").length;
               const aliasCount = po.items.filter((i) => i.matchType === "ALIAS").length;
+              const qtyMatchCount = po.items.filter((i) => i.matchType === "QTY_MATCH").length;
               const isCommitted = committedPoMap[po.poNumber];
 
               return (
@@ -1245,33 +1444,40 @@ export default function ReconcilePOPage() {
                         {isCommitted ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Baru Saja Diinput ke Database
+                            Just Recorded to Database
                           </span>
                         ) : po.isAlreadyInputted ? (
                           <span
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300"
-                            title={po.alreadyInputtedReason || "Sudah pernah diinput sebelumnya"}
+                            title={po.alreadyInputtedReason || "Previously recorded"}
                           >
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            {po.alreadyInputtedReason || "Sudah Pernah Diinput"}
+                            {po.alreadyInputtedReason || "Previously Recorded"}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                             <Clock className="w-3 h-3 text-indigo-500" />
-                            Belum Terinput ke DB
+                            Not Yet Recorded in DB
                           </span>
                         )}
 
                         {unmatchedCount > 0 && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-300 animate-pulse">
                             <AlertTriangle className="w-3 h-3 text-rose-600" />
-                            {unmatchedCount} Beda Nama / Tak Cocok
+                            {unmatchedCount} Name Mismatch / Unmatched
                           </span>
                         )}
 
                         {aliasCount > 0 && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
-                            {aliasCount} Alias Terdaftar
+                            {aliasCount} Registered Alias(es)
+                          </span>
+                        )}
+
+                        {qtyMatchCount > 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <Sparkles className="w-2.5 h-2.5 text-indigo-500" />
+                            {qtyMatchCount} Qty Match
                           </span>
                         )}
 
@@ -1296,7 +1502,7 @@ export default function ReconcilePOPage() {
                           />
                         </div>
                         <span className="text-xs text-slate-500 font-medium">
-                          {po.completedItems}/{po.totalOrderedItems} item terpenuhi ({po.overallPct}%)
+                          {po.completedItems}/{po.totalOrderedItems} items fulfilled ({po.overallPct}%)
                         </span>
                       </div>
                     </div>
@@ -1318,12 +1524,12 @@ export default function ReconcilePOPage() {
                         }`}
                         title={
                           po.isAlreadyInputted
-                            ? `PO ini sebelumnya sudah selesai/tercatat di database. Klik jika ingin sinkronisasi / input ulang.`
-                            : `Input penerimaan PO ${po.poNumber} ke database`
+                            ? `This PO was previously completed/recorded in the database. Click to sync / re-record.`
+                            : `Record incoming for PO ${po.poNumber} to database`
                         }
                       >
                         <Save className="w-3.5 h-3.5" />
-                        {isCommitted ? "Tersimpan" : po.isAlreadyInputted ? "Input Ulang" : "Input PO Ini"}
+                        {isCommitted ? "Saved" : po.isAlreadyInputted ? "Re-record" : "Record This PO"}
                       </button>
                       <div className="text-slate-400 pl-1">
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1346,7 +1552,7 @@ export default function ReconcilePOPage() {
                                 : "text-slate-600 hover:text-slate-900"
                             }`}
                           >
-                            Komparasi PO & Koreksi Nama
+                            PO Comparison & Name Correction
                           </button>
                           <button
                             type="button"
@@ -1358,7 +1564,7 @@ export default function ReconcilePOPage() {
                             }`}
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            Data Fisik di File Incoming ({po.allIncomingItems?.length || 0})
+                            Physical Data in Incoming File ({po.allIncomingItems?.length || 0})
                           </button>
                         </div>
                         <span className="text-[11px] text-slate-400">PO ID: {po.poId}</span>
@@ -1371,11 +1577,11 @@ export default function ReconcilePOPage() {
                             <div>
                               <div className="flex items-center gap-2 text-xs font-bold text-rose-800">
                                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                                <span>Deteksi Kesalahan Nama / Belum Cocok ({po.unmatchedIncomingItems.length} item)</span>
+                                <span>Name Mismatch / Unmatched Detection ({po.unmatchedIncomingItems.length} item(s))</span>
                               </div>
                               <p className="text-[11px] text-rose-600 mt-0.5">
-                                Barang berikut tercatat di file incoming, namun nama produk tidak cocok dengan PO.
-                                Pasangkan nama sebelum menginput ke database:
+                                The following items were found in the incoming file, but their names do not match the PO.
+                                Pair the item names before saving to the database:
                               </p>
                             </div>
                           </div>
@@ -1389,7 +1595,7 @@ export default function ReconcilePOPage() {
                                 {/* Sisi Kiri: Data di Excel Incoming */}
                                 <div className="space-y-1 md:w-5/12">
                                   <div className="text-[10px] text-rose-500 font-bold uppercase tracking-wider">
-                                    Tercatat di File Incoming (Excel):
+                                    Recorded in Incoming File (Excel):
                                   </div>
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {u.code && (
@@ -1399,12 +1605,12 @@ export default function ReconcilePOPage() {
                                     )}
                                     <span className="font-bold text-slate-900">{u.description}</span>
                                     <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
-                                      Diterima: {u.receivedQty} {u.unit && !/^\d+$/.test(u.unit.trim()) ? u.unit : ""}
+                                      Received: {u.receivedQty} {u.unit && !/^\d+$/.test(u.unit.trim()) ? u.unit : ""}
                                     </span>
                                   </div>
                                   {u.suratJalans.length > 0 && (
                                     <div className="text-[10px] text-slate-400 font-mono">
-                                      SJ: {u.suratJalans.join(", ")}
+                                      DN: {u.suratJalans.join(", ")}
                                     </div>
                                   )}
                                 </div>
@@ -1415,7 +1621,7 @@ export default function ReconcilePOPage() {
                                     <div className="flex-1 p-2 rounded-md bg-emerald-50/70 border border-emerald-200 flex flex-col justify-between gap-1">
                                       <div className="flex items-center justify-between gap-1">
                                         <span className="text-[10px] font-bold text-emerald-700 uppercase">
-                                          Rekomendasi di PO:
+                                          Recommended PO Match:
                                         </span>
                                         <span className="text-[10px] text-emerald-800 font-medium">
                                           {u.suggestedMatch.reason}
@@ -1430,18 +1636,18 @@ export default function ReconcilePOPage() {
                                         className="mt-1 w-full py-1 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                                       >
                                         <Check className="w-3.5 h-3.5" />
-                                        Pasangkan & Simpan Alias
+                                        Pair & Save Alias
                                       </button>
                                     </div>
                                   ) : (
                                     <div className="flex-1 text-[11px] text-slate-400 italic">
-                                      Pilih pasangan item di PO secara manual:
+                                      Select the matching PO item manually:
                                     </div>
                                   )}
 
                                   {/* Manual dropdown fallback */}
                                   <div className="sm:w-48 flex flex-col gap-1">
-                                    <span className="text-[10px] text-slate-400">Pilih item PO lain:</span>
+                                    <span className="text-[10px] text-slate-400">Select another PO item:</span>
                                     <select
                                       className="text-[11px] py-1 px-2 border rounded-md bg-slate-50 text-slate-700 focus:bg-white focus:outline-hidden cursor-pointer"
                                       defaultValue=""
@@ -1451,10 +1657,10 @@ export default function ReconcilePOPage() {
                                         }
                                       }}
                                     >
-                                      <option value="">Pilih item PO...</option>
+                                      <option value="">Select PO item...</option>
                                       {po.items.map((pi, pidx) => (
                                         <option key={pidx} value={pi.description}>
-                                          [{pi.code || "-"}] {pi.description} (Order: {pi.orderedQty} {pi.orderedUnit})
+                                          [{pi.code || "-"}] {pi.description} (Ordered: {pi.orderedQty} {pi.orderedUnit})
                                         </option>
                                       ))}
                                     </select>
@@ -1472,15 +1678,15 @@ export default function ReconcilePOPage() {
                           <table className="w-full text-xs text-left">
                             <thead className="bg-slate-100 text-slate-500 uppercase text-[10px] font-semibold">
                               <tr>
-                                <th className="px-3 py-2">Kode Item</th>
-                                <th className="px-3 py-2">Item di PO Database vs File Incoming</th>
-                                <th className="px-3 py-2 text-right">Dipesan (Base)</th>
-                                <th className="px-3 py-2 text-right">Dipesan (Pkg)</th>
-                                <th className="px-3 py-2 text-right">Diterima (Base)</th>
-                                <th className="px-3 py-2 text-right">Diterima (Pkg)</th>
+                                <th className="px-3 py-2">Item Code</th>
+                                <th className="px-3 py-2">PO Database Item vs Incoming File</th>
+                                <th className="px-3 py-2 text-right">Ordered (Base)</th>
+                                <th className="px-3 py-2 text-right">Ordered (Pkg)</th>
+                                <th className="px-3 py-2 text-right">Received (Base)</th>
+                                <th className="px-3 py-2 text-right">Received (Pkg)</th>
                                 <th className="px-3 py-2 text-center">Progress</th>
                                 <th className="px-3 py-2">Status</th>
-                                <th className="px-3 py-2">No. Surat Jalan</th>
+                                <th className="px-3 py-2">Delivery Note No.</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 bg-white">
@@ -1504,7 +1710,12 @@ export default function ReconcilePOPage() {
                                         <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                           {item.matchType === "ALIAS" ? (
                                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                                              Alias Cocok
+                                              Alias Match
+                                            </span>
+                                          ) : item.matchType === "QTY_MATCH" ? (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                              <Sparkles className="w-2.5 h-2.5 text-indigo-500" />
+                                              QTY MATCH
                                             </span>
                                           ) : item.matchType === "FUZZY" ? (
                                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -1513,24 +1724,24 @@ export default function ReconcilePOPage() {
                                             </span>
                                           ) : (
                                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                              Cocok
+                                              Matched
                                             </span>
                                           )}
-                                          <span className="text-[10px] text-slate-500 italic truncate" title={`Nama di Excel: ${item.incomingDescription}`}>
-                                            Di Excel: &ldquo;{item.incomingDescription}&rdquo;
+                                          <span className="text-[10px] text-slate-500 italic truncate" title={`Name in Excel: ${item.incomingDescription}`}>
+                                            In Excel: &ldquo;{item.incomingDescription}&rdquo;
                                           </span>
                                           <button
                                             type="button"
                                             onClick={() => handleUnmatchItem(po.poNumber, item.description)}
                                             className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[10px] text-rose-600 hover:bg-rose-50 font-medium transition-colors cursor-pointer"
-                                            title="Lepas pencocokan jika bukan barang ini"
+                                            title="Unlink match if this is not the right item"
                                           >
-                                            <Unlink className="w-2.5 h-2.5" /> Lepas
+                                            <Unlink className="w-2.5 h-2.5" /> Unlink
                                           </button>
                                         </div>
                                       ) : isDiscrepancyRow ? (
                                         <div className="text-[10px] text-amber-700 font-medium mt-0.5">
-                                          ⚠️ Belum ada penerimaan (kemungkinan beda nama dengan item incoming di atas)
+                                          ⚠️ No receiving recorded yet (likely a name mismatch with the incoming item above)
                                         </div>
                                       ) : null}
                                     </td>
@@ -1596,17 +1807,17 @@ export default function ReconcilePOPage() {
                         <div className="p-3">
                           <div className="mb-2 text-xs font-semibold text-slate-700 flex items-center gap-2">
                             <ListFilter className="w-4 h-4 text-indigo-600" />
-                            Seluruh Baris Barang yang Tercatat di File Incoming untuk PO {po.poNumber}:
+                            All Item Rows Recorded in the Incoming File for PO {po.poNumber}:
                           </div>
                           <div className="overflow-x-auto border rounded-lg">
                             <table className="w-full text-xs text-left">
                               <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-semibold">
                                 <tr>
-                                  <th className="px-3 py-2">Kode di Excel</th>
-                                  <th className="px-3 py-2">Nama Part di Excel</th>
-                                  <th className="px-3 py-2 text-right">Total Qty Masuk</th>
-                                  <th className="px-3 py-2">Surat Jalan</th>
-                                  <th className="px-3 py-2">Status Terhubung ke PO</th>
+                                  <th className="px-3 py-2">Code in Excel</th>
+                                  <th className="px-3 py-2">Part Name in Excel</th>
+                                  <th className="px-3 py-2 text-right">Total Incoming Qty</th>
+                                  <th className="px-3 py-2">Delivery Note</th>
+                                  <th className="px-3 py-2">PO Match Status</th>
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 bg-white">
@@ -1628,11 +1839,11 @@ export default function ReconcilePOPage() {
                                       <td className="px-3 py-2">
                                         {inc.isMatched ? (
                                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Cocok dengan PO
+                                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Matched to PO
                                           </span>
                                         ) : (
                                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                            <AlertTriangle className="w-3 h-3 text-rose-600" /> Beda Nama / Tak Cocok
+                                            <AlertTriangle className="w-3 h-3 text-rose-600" /> Name Mismatch / Unmatched
                                           </span>
                                         )}
                                       </td>
@@ -1641,7 +1852,7 @@ export default function ReconcilePOPage() {
                                 ) : (
                                   <tr>
                                     <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
-                                      Tidak ada data item fisik incoming.
+                                      No physical incoming item data.
                                     </td>
                                   </tr>
                                 )}
@@ -1667,23 +1878,23 @@ export default function ReconcilePOPage() {
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-base">Incoming Berhasil Diinput ke Database!</h3>
+              <h3 className="font-bold text-slate-900 text-base">Incoming Successfully Recorded to Database!</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Data penerimaan fisik dari file incoming telah berhasil dicatat ke sistem dan status PO diperbarui otomatis.
+                Physical receiving data from the incoming file has been recorded in the system and PO statuses have been updated automatically.
               </p>
             </div>
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-slate-500">Purchase Orders Terupdate:</span>
-                <span className="font-bold text-slate-900">{commitSuccessModal.updatedPOs} PO</span>
+                <span className="text-slate-500">Purchase Orders Updated:</span>
+                <span className="font-bold text-slate-900">{commitSuccessModal.updatedPOs} PO(s)</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Surat Jalan (Deliveries) Dibuat:</span>
-                <span className="font-bold text-slate-900">{commitSuccessModal.createdDeliveries} Dokumen</span>
+                <span className="text-slate-500">Delivery Notes Created:</span>
+                <span className="font-bold text-slate-900">{commitSuccessModal.createdDeliveries} Document(s)</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Penerimaan (Receivings) Dicatat:</span>
-                <span className="font-bold text-slate-900">{commitSuccessModal.createdReceivings} Transaksi</span>
+                <span className="text-slate-500">Receivings Recorded:</span>
+                <span className="font-bold text-slate-900">{commitSuccessModal.createdReceivings} Transaction(s)</span>
               </div>
             </div>
             <div className="flex items-center gap-2 pt-2">
@@ -1692,14 +1903,14 @@ export default function ReconcilePOPage() {
                 onClick={() => router.push("/purchasing/purchase-orders")}
                 className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                Lihat Daftar PO <ArrowRight className="w-3.5 h-3.5" />
+                View PO List <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setCommitSuccessModal(null)}
                 className="py-2 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer"
               >
-                Tutup
+                Close
               </button>
             </div>
           </div>

@@ -16,6 +16,10 @@ export default async function ReceivingDetailPage({
   const { id } = await params;
   const { user } = await getSessionUser();
   if (!user) redirect("/login");
+  const allowedRoles = ["PURCHASING", "WAREHOUSE", "ADMIN_PRODUKSI", "ADMIN_INDIRECT"];
+  if (!allowedRoles.includes(user.role)) {
+    redirect("/department");
+  }
 
   const receiving = await prisma.receiving.findUnique({
     where: { id },
@@ -40,13 +44,13 @@ export default async function ReceivingDetailPage({
   return (
     <div className="space-y-6">
       <PageTitle
-        title={`Detail Receiving — ${receiving.receivingNumber}`}
-        subtitle={`Nomor Surat Jalan: ${receiving.delivery.suratJalan}`}
+        title={`Receiving Details — ${receiving.receivingNumber}`}
+        subtitle={`Delivery Note No.: ${receiving.delivery.suratJalan}`}
         breadcrumb={["Receivings", receiving.receivingNumber]}
         action={
           <Link href={user.role === "WAREHOUSE" ? "/warehouse/receivings" : "/purchasing/receivings"}>
             <Button variant="secondary" className="gap-2">
-              <ArrowLeft className="w-4 h-4" /> Kembali
+              <ArrowLeft className="w-4 h-4" /> Back
             </Button>
           </Link>
         }
@@ -56,16 +60,16 @@ export default async function ReceivingDetailPage({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Informasi Receiving
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Receiving Information
           </div>
           <div>
-            <p className="text-xs text-slate-400">Nomor Receiving</p>
+            <p className="text-xs text-slate-400">Receiving Number</p>
             <p className="font-mono font-bold text-slate-800">{receiving.receivingNumber}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Metode Penerimaan</p>
+            <p className="text-xs text-slate-400">Receiving Method</p>
             <Badge color={receiving.isManual ? "amber" : "green"}>
-              {receiving.isManual ? "Manual (QR Rusak)" : "Scan QR Code"}
+              {receiving.isManual ? "Manual (Damaged QR)" : "QR Code Scan"}
             </Badge>
           </div>
           <div>
@@ -78,29 +82,29 @@ export default async function ReceivingDetailPage({
 
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-            <Warehouse className="w-4 h-4 text-primary" /> Lokasi & Penerima
+            <Warehouse className="w-4 h-4 text-primary" /> Location &amp; Receiver
           </div>
           <div>
-            <p className="text-xs text-slate-400">Gudang Penerima</p>
+            <p className="text-xs text-slate-400">Receiving Warehouse</p>
             <p className="font-semibold text-slate-800">{receiving.warehouse.name}</p>
             <p className="text-xs text-slate-500">{receiving.warehouse.code}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Petugas Gudang (Received By)</p>
+            <p className="text-xs text-slate-400">Warehouse Staff (Received By)</p>
             <p className="text-xs font-semibold text-slate-700">{receiving.receivedBy.name}</p>
           </div>
         </Card>
 
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-            <Truck className="w-4 h-4 text-primary" /> Pengiriman & PO
+            <Truck className="w-4 h-4 text-primary" /> Delivery &amp; PO
           </div>
           <div>
             <p className="text-xs text-slate-400">Supplier</p>
             <p className="font-semibold text-slate-800">{receiving.delivery.supplier.name}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Nomor Surat Jalan / Delivery</p>
+            <p className="text-xs text-slate-400">Delivery Note / Delivery No.</p>
             <Link
               href={`/purchasing/deliveries/${receiving.delivery.id}`}
               className="font-mono text-xs font-semibold text-blue-600 hover:underline"
@@ -109,7 +113,7 @@ export default async function ReceivingDetailPage({
             </Link>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Nomor PO</p>
+            <p className="text-xs text-slate-400">PO Number</p>
             <Link
               href={`/purchasing/purchase-orders/${receiving.purchaseOrderId}`}
               className="font-mono text-xs font-semibold text-blue-600 hover:underline"
@@ -120,10 +124,10 @@ export default async function ReceivingDetailPage({
         </Card>
       </div>
 
-      {/* Rincian Item Diterima */}
+      {/* Received Items Breakdown */}
       <Card className="p-5">
         <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
-          <Package className="w-4 h-4 text-primary" /> Detail Barang Diterima ({receiving.details.length} Item)
+          <Package className="w-4 h-4 text-primary" /> Received Items Details ({receiving.details.length} Items)
         </h3>
 
         <div className="overflow-x-auto rounded-lg border border-slate-100">
@@ -131,11 +135,11 @@ export default async function ReceivingDetailPage({
             <thead className="bg-slate-50 text-xs text-slate-500 uppercase font-semibold">
               <tr>
                 <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Nama Item</th>
-                <th className="px-4 py-3 text-center">Spesifikasi Kemasan</th>
-                <th className="px-4 py-3 text-right">Dikirim (Kemasan)</th>
-                <th className="px-4 py-3 text-right">Diterima (Kemasan)</th>
-                <th className="px-4 py-3 text-right font-bold text-emerald-700">Total Berat Diterima (Kg)</th>
+                <th className="px-4 py-3">Item Name</th>
+                <th className="px-4 py-3 text-center">Packaging Spec</th>
+                <th className="px-4 py-3 text-right">Shipped (Packages)</th>
+                <th className="px-4 py-3 text-right">Received (Packages)</th>
+                <th className="px-4 py-3 text-right font-bold text-emerald-700">Total Received Weight (Kg)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

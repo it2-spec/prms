@@ -13,6 +13,10 @@ import {
   Flame,
   AlertCircle,
   FileCheck,
+  ChevronRight,
+  ClipboardCheck,
+  XCircle,
+  Layers,
 } from "lucide-react";
 import {
   DepartmentCharts,
@@ -187,7 +191,7 @@ export default async function DepartmentDashboard() {
           id: d.id,
           prNumber: pr.prNumber,
           department: normDept,
-          itemName: d.item?.name || d.customItemName || "Item Permintaan",
+          itemName: d.item?.name || d.customItemName || "Requested Item",
           qty: d.qty,
           unit: d.unit || d.item?.unit || "Pcs",
           urgency: pr.urgency,
@@ -205,58 +209,58 @@ export default async function DepartmentDashboard() {
   const funnelStages: FunnelStageData[] = [
     {
       stage: "STAGE_1",
-      label: "Pengajuan & Approval",
+      label: "Request & Approval",
       count: stage1Count,
       itemCount: stage1Items,
       color: "#f59e0b",
       bgColor: "bg-amber-50/50",
       borderColor: "border-amber-200",
       textColor: "text-amber-700",
-      description: "Draft baru atau menunggu persetujuan SPV/Manager",
+      description: "New draft or pending Supervisor/Manager approval",
     },
     {
       stage: "STAGE_2",
-      label: "Disetujui Dept",
+      label: "Dept Approved",
       count: stage2Count,
       itemCount: stage2Items,
       color: "#3b82f6",
       bgColor: "bg-blue-50/50",
       borderColor: "border-blue-200",
       textColor: "text-blue-700",
-      description: "Sudah di-approve internal, siap diterbitkan PO",
+      description: "Internally approved, ready for PO issuance",
     },
     {
       stage: "STAGE_3",
-      label: "PO Diterbitkan",
+      label: "PO Issued",
       count: stage3Count,
       itemCount: stage3Items,
       color: "#8b5cf6",
       bgColor: "bg-purple-50/50",
       borderColor: "border-purple-200",
       textColor: "text-purple-700",
-      description: "Purchasing telah menerbitkan PO ke supplier",
+      description: "Purchasing has issued a PO to the supplier",
     },
     {
       stage: "STAGE_4",
-      label: "Diterima Sebagian",
+      label: "Partially Received",
       count: stage4Count,
       itemCount: stage4Items,
       color: "#06b6d4",
       bgColor: "bg-cyan-50/50",
       borderColor: "border-cyan-200",
       textColor: "text-cyan-700",
-      description: "Pengiriman bertahap mulai tiba di dock gudang",
+      description: "Partial shipments have started arriving at the warehouse",
     },
     {
       stage: "STAGE_5",
-      label: "Selesai (Barang Tiba)",
+      label: "Completed (Goods Received)",
       count: stage5Count,
       itemCount: stage5Items,
       color: "#10b981",
       bgColor: "bg-emerald-50/50",
       borderColor: "border-emerald-200",
       textColor: "text-emerald-700",
-      description: "Barang lengkap 100% dan siap digunakan produksi",
+      description: "100% of items received and ready for production",
     },
   ];
 
@@ -277,30 +281,58 @@ export default async function DepartmentDashboard() {
     totalAllPrCount > 0 ? Math.round((stage5Count / totalAllPrCount) * 100) : 0;
   const inProcessCount = stage2Count + stage3Count + stage4Count;
 
+  // Supervisor mobile stats (Screen 1)
+  const pendingApprovalMobileCount = allPrs.filter(
+    (p) => p.status === "PENDING_APPROVAL"
+  ).length;
+  const approvedMobileCount = allPrs.filter((p) =>
+    [
+      "APPROVED",
+      "PARTIAL_PO",
+      "ORDERED",
+      "CONVERTED",
+      "PARTIAL_RECEIVED",
+      "COMPLETED",
+    ].includes(p.status)
+  ).length;
+  const rejectedMobileCount = allPrs.filter((p) => p.status === "REJECTED").length;
+
+  const wibHour = new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCHours();
+  const greetingText =
+    wibHour < 11
+      ? "Good morning,"
+      : wibHour < 15
+      ? "Good afternoon,"
+      : wibHour < 18
+      ? "Good afternoon,"
+      : "Good evening,";
+  const displayName = dbUser?.name || user.name || user.username;
+  const isSupervisorRole = user.role === "DEPT_APPROVER";
+
   const stats = [
     {
-      label: "Total Permintaan",
+      label: "Total Requests",
       value: `${totalAllPrCount} PR`,
       icon: FileText,
       color: "text-blue-600 bg-blue-50",
       href: "/purchasing/purchase-requests",
     },
     {
-      label: "Menunggu Approval",
+      label: "Pending Approval",
       value: `${stage1Count} PR`,
       icon: Clock,
       color: "text-amber-600 bg-amber-50",
       href: "/purchasing/purchase-requests?status=PENDING_APPROVAL",
     },
     {
-      label: "Proses PO & Kirim",
+      label: "PO & Delivery in Progress",
       value: `${inProcessCount} PR`,
       icon: ShoppingBag,
       color: "text-purple-600 bg-purple-50",
       href: "/purchasing/purchase-requests?status=ORDERED,PARTIAL_PO,PARTIAL_RECEIVED",
     },
     {
-      label: "Selesai Diterima",
+      label: "Completed & Received",
       value: `${stage5Count} PR (${completionRate}%)`,
       icon: CheckCircle2,
       color: "text-emerald-600 bg-emerald-50",
@@ -310,10 +342,123 @@ export default async function DepartmentDashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Screen 1 — Supervisor Mobile Beranda (< md) */}
+      {isSupervisorRole && (
+        <div className="md:hidden space-y-5">
+          <div className="space-y-0.5 pt-1">
+            <p className="text-xs text-muted-foreground">{greetingText}</p>
+            <h1 className="text-xl font-bold text-foreground tracking-tight">
+              {displayName}
+            </h1>
+          </div>
+
+          {/* Hero Card: PR Menunggu Persetujuan */}
+          <Link
+            href="/purchasing/purchase-requests"
+            className="block rounded-2xl border border-amber-500/30 bg-card text-card-foreground p-4 shadow-xs hover:border-amber-500/60 active:scale-[0.99] transition"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="size-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    PRs Pending Approval
+                  </p>
+                  <div className="flex items-baseline gap-1.5 mt-0.5">
+                    <span className="text-3xl font-extrabold text-amber-500 leading-none">
+                      {pendingApprovalMobileCount}
+                    </span>
+                    <span className="text-base font-bold text-foreground">PR</span>
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+            </div>
+          </Link>
+
+          {/* 3 Compact Stat Tiles */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <Link
+              href="/purchasing/purchase-requests?tab=history"
+              className="rounded-2xl border border-border bg-card p-3.5 text-center space-y-2 hover:border-emerald-500/40 transition"
+            >
+              <div className="size-8 rounded-xl bg-emerald-500/15 text-emerald-500 mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <p className="text-[11px] font-medium text-muted-foreground">Approved</p>
+              <p className="text-xl font-bold text-foreground leading-none">
+                {approvedMobileCount}
+              </p>
+            </Link>
+
+            <Link
+              href="/purchasing/purchase-requests?tab=history&subtab=rejected"
+              className="rounded-2xl border border-border bg-card p-3.5 text-center space-y-2 hover:border-rose-500/40 transition"
+            >
+              <div className="size-8 rounded-xl bg-rose-500/15 text-rose-500 mx-auto flex items-center justify-center">
+                <XCircle className="w-4 h-4" />
+              </div>
+              <p className="text-[11px] font-medium text-muted-foreground">Rejected</p>
+              <p className="text-xl font-bold text-foreground leading-none">
+                {rejectedMobileCount}
+              </p>
+            </Link>
+
+            <Link
+              href="/purchasing/purchase-requests?tab=history"
+              className="rounded-2xl border border-border bg-card p-3.5 text-center space-y-2 hover:border-blue-500/40 transition"
+            >
+              <div className="size-8 rounded-xl bg-blue-500/15 text-blue-500 mx-auto flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+              <p className="text-[11px] font-medium text-muted-foreground">In Progress</p>
+              <p className="text-xl font-bold text-foreground leading-none">
+                {inProcessCount}
+              </p>
+            </Link>
+          </div>
+
+          {/* Aksi Cepat */}
+          <div className="space-y-2.5 pt-1">
+            <h2 className="text-sm font-bold text-foreground px-0.5">Quick Actions</h2>
+
+            <Link
+              href="/purchasing/purchase-requests"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-blue-500/50 bg-blue-500/10 px-4 py-3.5 hover:bg-blue-500/15 active:scale-[0.99] transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="size-9 rounded-xl bg-blue-500/20 text-blue-500 flex items-center justify-center shrink-0">
+                  <FileCheck className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-bold text-foreground">PR Approvals</span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            </Link>
+
+            <Link
+              href="/purchasing/purchase-requests?tab=history"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 hover:bg-muted/40 active:scale-[0.99] transition"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="size-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <span className="text-sm font-semibold text-foreground">PR History</span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop View (and all views for non-supervisor roles) */}
+      <div className={isSupervisorRole ? "hidden md:block space-y-6" : "space-y-6"}>
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <PageTitle
-          title="Dashboard Departemen Pemohon / Produksi"
-          subtitle="Monitoring status permintaan barang (PR) dari pengajuan hingga barang tiba"
+          title="Department & Production Dashboard"
+          subtitle="Track Purchase Request (PR) status from submission through delivery"
           breadcrumb={["Dashboard"]}
         />
 
@@ -324,7 +469,7 @@ export default async function DepartmentDashboard() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-colors"
             >
               <Plus className="h-4 w-4" />
-              Buat Request (PR) Baru
+              New Purchase Request
             </Link>
           )}
         </div>
@@ -365,6 +510,7 @@ export default async function DepartmentDashboard() {
           urgentCount,
         }}
       />
+      </div>
     </div>
   );
 }

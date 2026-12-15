@@ -21,7 +21,7 @@ export function PrintButton({ autoPrint = false }: { autoPrint?: boolean }) {
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shadow-xs transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Kembali ke Daftar</span>
+        <span>Back to List</span>
       </Link>
       <button
         type="button"
@@ -29,7 +29,7 @@ export function PrintButton({ autoPrint = false }: { autoPrint?: boolean }) {
         className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-black rounded-lg shadow-xs transition-all cursor-pointer"
       >
         <Printer className="w-4 h-4" />
-        <span>Cetak Surat Jalan</span>
+        <span>Print Delivery Note</span>
       </button>
     </div>
   );

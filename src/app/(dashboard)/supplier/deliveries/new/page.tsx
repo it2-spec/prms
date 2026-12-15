@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { nextNumber, writeAuditLog } from "@/lib/utils";
-import { Card, PageTitle } from "@/components/ui";
 import DeliveryForm from "./DeliveryForm";
 
 export const dynamic = "force-dynamic";
@@ -22,37 +21,37 @@ async function createDelivery(
   const shipDateRaw = String(formData.get("shipDate") ?? "");
   const detailsRaw = String(formData.get("details") ?? "[]");
 
-  if (!poId) return { error: "PO wajib dipilih" };
-  if (!suratJalan) return { error: "Nomor Surat Jalan wajib diisi" };
-  if (!shipDateRaw) return { error: "Tanggal kirim wajib diisi" };
+  if (!poId) return { error: "Purchase Order is required" };
+  if (!suratJalan) return { error: "Delivery Note number is required" };
+  if (!shipDateRaw) return { error: "Ship date is required" };
 
   let details: { purchaseOrderDetailId: string; itemId: string; qty: number }[];
   try {
     details = JSON.parse(detailsRaw);
   } catch {
-    return { error: "Data item tidak valid" };
+    return { error: "Invalid item data" };
   }
 
-  if (!details.length) return { error: "Minimal satu item" };
+  if (!details.length) return { error: "Select at least one item" };
   const totalQty = details.reduce((s, d) => s + (d.qty || 0), 0);
-  if (totalQty <= 0) return { error: "Qty pengiriman harus lebih dari 0" };
+  if (totalQty <= 0) return { error: "Delivery quantity must be greater than 0" };
 
-  // BR-003: satu delivery hanya untuk satu PO
+  // BR-003: one delivery is for one PO only
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: poId },
     include: { details: { include: { item: true } } },
   });
-  if (!po) return { error: "PO tidak ditemukan" };
-  // BR-001: supplier hanya bisa melihat PO miliknya
-  if (po.supplierId !== dbUser.supplierId) return { error: "PO bukan milik Anda" };
+  if (!po) return { error: "Purchase Order not found" };
+  // BR-001: supplier can only view/deliver their own POs
+  if (po.supplierId !== dbUser.supplierId) return { error: "This PO does not belong to your company" };
   if (!["WAITING_DELIVERY", "PARTIALLY_DELIVERED", "SENT", "PARTIALLY_RECEIVED"].includes(po.status)) {
-    return { error: "PO tidak dapat dikirim (status bukan Waiting Delivery)" };
+    return { error: "PO cannot be shipped (status is not Waiting Delivery)" };
   }
 
   const detailMap = new Map(po.details.map((d) => [d.id, d]));
   for (const d of details) {
     const pod = detailMap.get(d.purchaseOrderDetailId);
-    if (!pod) return { error: "Item tidak valid" };
+    if (!pod) return { error: "Invalid item" };
 
     const pkgSize = Number(pod.item?.packageSize ?? 1);
     // d.qty sent from client is package count (e.g. 2 Pail)
@@ -61,7 +60,7 @@ async function createDelivery(
 
     const outstandingKg = pod.qty - pod.deliveredQty;
     if (kgQty > outstandingKg) {
-      return { error: `Pengiriman (${pkgQty} ${pod.item?.packageUnit || "kemasan"}) melebihi sisa PO` };
+      return { error: `Delivery quantity (${pkgQty} ${pod.item?.packageUnit || pod.item?.unit || "units"}) exceeds remaining PO balance` };
     }
   }
 
@@ -117,7 +116,7 @@ async function createDelivery(
     return delivery.id;
   });
 
-  await writeAuditLog(user, "CREATE_DELIVERY", "Delivery", deliveryNumber, `Delivery ${deliveryNumber} untuk PO ${po.poNumber}`);
+  await writeAuditLog(user, "CREATE_DELIVERY", "Delivery", deliveryNumber, `Delivery ${deliveryNumber} for PO ${po.poNumber}`);
   revalidatePath("/supplier");
   revalidatePath("/supplier/deliveries");
   revalidatePath(`/purchasing/purchase-orders/${po.id}`);
@@ -139,82 +138,68 @@ export default async function NewDeliveryPage({
       status: { in: ["WAITING_DELIVERY", "PARTIALLY_DELIVERED", "SENT", "PARTIALLY_RECEIVED"] },
     },
     orderBy: { createdAt: "desc" },
-    include: { details: { include: { item: true } } },
+    include: {
+      warehouse: { select: { name: true } },
+      details: { include: { item: true } },
+    },
   });
 
   const po = params.po
     ? await prisma.purchaseOrder.findUnique({
         where: { id: params.po },
-        include: { details: { include: { item: true } } },
+        include: {
+          warehouse: { select: { name: true } },
+          details: { include: { item: true } },
+        },
       })
     : null;
 
   const validPO = po && po.supplierId === dbUser.supplierId ? po : null;
 
+  function serializePoForDelivery(p: (typeof selectablePOs)[number]) {
+    const primaryUnit = p.details[0]?.unit || p.details[0]?.item.unit || "Pcs";
+    const totalOrderedQty = p.details.reduce((s, d) => s + d.qty, 0);
+    return {
+      id: p.id,
+      poNumber: p.poNumber,
+      poDate: p.poDate.toISOString(),
+      warehouseName: p.warehouse?.name || "-",
+      totalItems: p.details.length,
+      totalOrderedQty,
+      primaryUnit,
+      details: p.details
+        .filter((d) => Math.max(0, d.qty - d.deliveredQty) > 0)
+        .map((d) => {
+          const pkgSize = Number(d.item.packageSize ?? 1);
+          const outstandingKg = Math.max(0, d.qty - d.deliveredQty);
+          const pkgOutstanding = pkgSize > 0 ? Math.floor(outstandingKg / pkgSize) : outstandingKg;
+          return {
+            id: d.id,
+            itemId: d.itemId,
+            itemCode: d.item.code,
+            itemName: d.item.name,
+            unit: d.unit || d.item.unit,
+            packageUnit: d.packageUnit || d.item.packageUnit,
+            packageSize: pkgSize,
+            qty: d.qty,
+            deliveredQty: d.deliveredQty,
+            outstanding: outstandingKg,
+            pkgOutstanding,
+          };
+        }),
+    };
+  }
+
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <PageTitle
-        title="Buat Delivery"
-        subtitle="Buat surat jalan digital dan generate QR Code untuk pengiriman"
-        breadcrumb={["Deliveries", "Buat Delivery"]}
+    <div className="w-full space-y-6 pb-10">
+      <DeliveryForm
+        selectablePOs={selectablePOs
+          .map(serializePoForDelivery)
+          // only show POs that still have at least one item with outstanding pkg > 0
+          .filter((p) => p.details.some((d) => d.pkgOutstanding > 0))}
+        initialPO={validPO ? serializePoForDelivery(validPO) : null}
+        createDelivery={createDelivery}
       />
-      <Card>
-        <DeliveryForm
-          selectablePOs={selectablePOs
-            .map((p) => ({
-              id: p.id,
-              poNumber: p.poNumber,
-              details: p.details
-                .filter((d) => Math.max(0, d.qty - d.deliveredQty) > 0)
-                .map((d) => {
-                  const pkgSize = Number(d.item.packageSize ?? 1);
-                  const outstandingKg = Math.max(0, d.qty - d.deliveredQty);
-                  const pkgOutstanding = pkgSize > 0 ? Math.floor(outstandingKg / pkgSize) : outstandingKg;
-                  return {
-                    id: d.id,
-                    itemId: d.itemId,
-                    itemCode: d.item.code,
-                    itemName: d.item.name,
-                    unit: d.item.unit,
-                    packageUnit: d.item.packageUnit,
-                    packageSize: pkgSize,
-                    qty: d.qty,
-                    deliveredQty: d.deliveredQty,
-                    outstanding: outstandingKg,
-                    pkgOutstanding: pkgOutstanding,
-                  };
-                }),
-            }))
-            // only show POs that still have at least one item with outstanding pkg > 0
-            .filter((p) => p.details.some((d) => d.pkgOutstanding > 0))
-          }
-          initialPO={validPO ? {
-            id: validPO.id,
-            poNumber: validPO.poNumber,
-            details: validPO.details
-              .filter((d) => Math.max(0, d.qty - d.deliveredQty) > 0)
-              .map((d) => {
-                const pkgSize = Number(d.item.packageSize ?? 1);
-                const outstandingKg = Math.max(0, d.qty - d.deliveredQty);
-                const pkgOutstanding = pkgSize > 0 ? Math.floor(outstandingKg / pkgSize) : outstandingKg;
-                return {
-                  id: d.id,
-                  itemId: d.itemId,
-                  itemCode: d.item.code,
-                  itemName: d.item.name,
-                  unit: d.item.unit,
-                  packageUnit: d.item.packageUnit,
-                  packageSize: pkgSize,
-                  qty: d.qty,
-                  deliveredQty: d.deliveredQty,
-                  outstanding: outstandingKg,
-                  pkgOutstanding: pkgOutstanding,
-                };
-              }),
-          } : null}
-          createDelivery={createDelivery}
-        />
-      </Card>
     </div>
   );
 }

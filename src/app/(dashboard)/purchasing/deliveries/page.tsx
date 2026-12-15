@@ -47,7 +47,7 @@ export default async function DeliveriesPage() {
     <div className="space-y-4">
       <PageTitle
         title="Deliveries"
-        subtitle="Monitoring pengiriman dari semua supplier"
+        subtitle="Track deliveries across all suppliers"
         breadcrumb={["Deliveries"]}
         action={
           <Link href="/purchasing/deliveries/import">

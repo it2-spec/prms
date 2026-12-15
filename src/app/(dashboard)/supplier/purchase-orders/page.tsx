@@ -1,24 +1,69 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
-import { Card, PageTitle } from "@/components/ui";
-import SupplierPoTableClient, { SupplierPOItem } from "./SupplierPoTableClient";
-import { FileText, Clock, PackageCheck, CheckCircle2, Truck } from "lucide-react";
+import SupplierPoTableClient, {
+  SupplierPOItem,
+  SupplierPOStage,
+} from "./SupplierPoTableClient";
 
 export const dynamic = "force-dynamic";
+
+function resolveSupplierStage(params: {
+  status: string;
+  supplierAcceptedAt: Date | null;
+  totalOrderedQty: number;
+  totalDeliveredQty: number;
+}): SupplierPOStage {
+  const { status, supplierAcceptedAt, totalOrderedQty, totalDeliveredQty } = params;
+  if (status === "CLOSED" || status === "RECEIVED") {
+    return "COMPLETED";
+  }
+  if (status === "CANCELLED") {
+    return "CANCELLED";
+  }
+  if (!supplierAcceptedAt) {
+    return "NEEDS_CONFIRMATION";
+  }
+  if (totalDeliveredQty < totalOrderedQty) {
+    return "READY_TO_SHIP";
+  }
+  return "IN_DELIVERY";
+}
 
 export default async function SupplierPurchaseOrdersPage() {
   const { user, dbUser } = await getSessionUser();
   if (!user || user.role !== "SUPPLIER" || !dbUser?.supplierId) redirect("/login");
 
   const rawPOs = await prisma.purchaseOrder.findMany({
-    where: { supplierId: dbUser.supplierId },
-    orderBy: { createdAt: "desc" },
+    where: {
+      supplierId: dbUser.supplierId,
+      status: { not: "DRAFT" },
+    },
+    orderBy: [{ poDate: "desc" }, { createdAt: "desc" }],
     include: {
-      warehouse: true,
+      warehouse: { select: { id: true, name: true } },
+      deliveries: {
+        orderBy: { shipDate: "desc" },
+        select: {
+          id: true,
+          deliveryNumber: true,
+          suratJalan: true,
+          shipDate: true,
+          status: true,
+        },
+      },
       details: {
-        include: { item: true },
+        orderBy: { id: "asc" },
+        include: {
+          item: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              unit: true,
+            },
+          },
+        },
       },
     },
   });
@@ -29,6 +74,13 @@ export default async function SupplierPurchaseOrdersPage() {
     const totalReceivedQty = po.details.reduce((sum, d) => sum + d.receivedQty, 0);
     const outstandingQty = Math.max(0, totalOrderedQty - totalDeliveredQty);
 
+    const stage = resolveSupplierStage({
+      status: po.status,
+      supplierAcceptedAt: po.supplierAcceptedAt,
+      totalOrderedQty,
+      totalDeliveredQty,
+    });
+
     const isDeliverable =
       ["WAITING_DELIVERY", "PARTIALLY_DELIVERED", "SENT", "PARTIALLY_RECEIVED"].includes(po.status) &&
       outstandingQty > 0;
@@ -36,98 +88,43 @@ export default async function SupplierPurchaseOrdersPage() {
     return {
       id: po.id,
       poNumber: po.poNumber,
-      poDate: po.poDate,
+      poDate: po.poDate.toISOString(),
       status: po.status,
+      stage,
       notes: po.notes,
-      warehouseName: po.warehouse?.name ?? "Pusat",
+      warehouseName: po.warehouse?.name ?? "Main Warehouse",
       totalItems: po.details.length,
       totalOrderedQty,
       totalDeliveredQty,
       totalReceivedQty,
       outstandingQty,
       isDeliverable,
-      supplierAcceptedAt: po.supplierAcceptedAt,
+      supplierAcceptedAt: po.supplierAcceptedAt ? po.supplierAcceptedAt.toISOString() : null,
       supplierAcceptedByName: po.supplierAcceptedByName,
+      primaryUnit: po.details[0]?.unit || po.details[0]?.item.unit || "unit",
       items: po.details.map((d) => ({
+        id: d.id,
         name: d.item.name,
         code: d.item.code,
         qty: d.qty,
-        unit: d.item.unit,
+        deliveredQty: d.deliveredQty,
+        receivedQty: d.receivedQty,
+        unit: d.unit || d.item.unit,
+      })),
+      deliveries: po.deliveries.map((del) => ({
+        id: del.id,
+        deliveryNumber: del.deliveryNumber,
+        suratJalan: del.suratJalan,
+        shipDate: del.shipDate.toISOString(),
+        status: del.status,
       })),
     };
   });
 
-  const totalCount = purchaseOrders.length;
-  const waitingDeliveryCount = purchaseOrders.filter((p) =>
-    ["WAITING_DELIVERY", "PARTIALLY_DELIVERED", "SENT"].includes(p.status),
-  ).length;
-  const inReceivingCount = purchaseOrders.filter((p) =>
-    ["WAITING_RECEIVING", "PARTIALLY_RECEIVED"].includes(p.status),
-  ).length;
-  const closedCount = purchaseOrders.filter((p) => p.status === "CLOSED").length;
-
-  const stats = [
-    {
-      label: "Total Purchase Order",
-      value: totalCount,
-      icon: FileText,
-      color: "text-blue-600 bg-blue-50 border-blue-100",
-    },
-    {
-      label: "Perlu Dikirim",
-      value: waitingDeliveryCount,
-      icon: Clock,
-      color: "text-amber-600 bg-amber-50 border-amber-100",
-    },
-    {
-      label: "Menunggu Penerimaan",
-      value: inReceivingCount,
-      icon: PackageCheck,
-      color: "text-indigo-600 bg-indigo-50 border-indigo-100",
-    },
-    {
-      label: "Closed",
-      value: closedCount,
-      icon: CheckCircle2,
-      color: "text-emerald-600 bg-emerald-50 border-emerald-100",
-    },
-  ];
-
   return (
-    <div className="space-y-4">
-      <PageTitle
-        title="Purchase Orders"
-        subtitle={`Daftar seluruh pesanan pembelian dari PT untuk ${dbUser.supplier?.name ?? "Supplier"}`}
-        breadcrumb={["Purchase Orders"]}
-        action={
-          <Link href="/supplier/deliveries/new" className="btn btn-primary flex items-center gap-1.5">
-            <Truck className="h-4 w-4" />
-            + Buat Delivery
-          </Link>
-        }
-      />
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <Card key={s.label} bodyClassName="!p-4">
-            <div className="flex items-center gap-3">
-              <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${s.color}`}
-              >
-                <s.icon className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="text-xl font-bold text-slate-800">{s.value}</div>
-                <div className="text-xs text-slate-500">{s.label}</div>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      {/* PO Table Component */}
-      <SupplierPoTableClient purchaseOrders={purchaseOrders} />
-    </div>
+    <SupplierPoTableClient
+      supplierName={dbUser.supplier?.name ?? "Supplier"}
+      purchaseOrders={purchaseOrders}
+    />
   );
 }

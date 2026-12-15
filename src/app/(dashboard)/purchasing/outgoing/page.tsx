@@ -44,7 +44,7 @@ export default async function PurchasingOutgoingPage() {
           itemCode: "-",
           itemName: "-",
           packageQty: 0,
-          packageUnit: "Kemasan",
+          packageUnit: "Package",
         },
       ];
     }
@@ -60,15 +60,15 @@ export default async function PurchasingOutgoingPage() {
       itemCode: dt.item?.code || "-",
       itemName: dt.item?.name || "-",
       packageQty: dt.packageQty,
-      packageUnit: dt.item?.packageUnit || "Kemasan",
+      packageUnit: dt.item?.packageUnit || "Package",
     }));
   });
 
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Riwayat Outgoing Material"
-        subtitle="Daftar semua pengeluaran material dari gudang (read-only)"
+        title="Outgoing Material History"
+        subtitle="List of all material issuances from warehouses (read-only)"
         breadcrumb={["Purchasing", "Outgoing Material"]}
       />
 
@@ -76,21 +76,21 @@ export default async function PurchasingOutgoingPage() {
         {outgoings.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-slate-400">
             <History className="h-10 w-10 opacity-30" />
-            <p className="text-sm">Belum ada data outgoing</p>
+            <p className="text-sm">No outgoing records yet</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="px-4 py-3 font-semibold text-slate-600">No. Transaksi</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Tanggal</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Transaction No.</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Date</th>
                   <th className="px-4 py-3 font-semibold text-slate-600">Status</th>
                   <th className="px-4 py-3 font-semibold text-slate-600">Material</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600 text-center">Qty Keluar</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Gudang</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Tujuan / Dept</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Dicatat oleh</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600 text-center">Qty Issued</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Warehouse</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Purpose / Dept</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Recorded By</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -115,11 +115,11 @@ export default async function PurchasingOutgoingPage() {
                     <td className="px-4 py-3 text-xs">
                       {o.status === "CANCELLED" ? (
                         <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-bold text-[10px]">
-                          DIBATALKAN
+                          CANCELLED
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          SELESAI
+                          COMPLETED
                         </span>
                       )}
                     </td>
@@ -152,7 +152,7 @@ export default async function PurchasingOutgoingPage() {
                         href={`/purchasing/outgoing/${o.id}`}
                         className="inline-flex items-center gap-1 text-xs text-violet-600 hover:underline"
                       >
-                        Detail <ChevronRight className="h-3 w-3" />
+                        Details <ChevronRight className="h-3 w-3" />
                       </Link>
                     </td>
                   </tr>

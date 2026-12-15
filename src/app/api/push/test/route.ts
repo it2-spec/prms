@@ -34,8 +34,8 @@ export async function POST(req: Request) {
         auth: sub.auth,
       },
       {
-        title: "Test Notifikasi PRMS",
-        body: `Halo ${sub.user?.name || "Pengguna"}, notifikasi push di perangkat ${sub.deviceName || "ini"} berfungsi dengan baik!`,
+        title: "VELTO Test Notification",
+        body: `Hello ${sub.user?.name || "User"}, push notifications on ${sub.deviceName || "this device"} are working properly!`,
         url: "/purchasing/devices",
       }
     );
@@ -43,11 +43,11 @@ export async function POST(req: Request) {
     if (success) {
       return NextResponse.json({
         success: true,
-        message: "Notifikasi uji coba berhasil dikirim ke perangkat!",
+        message: "Test notification sent to device successfully!",
       });
     } else {
       return NextResponse.json(
-        { error: "Gagal mengirim notifikasi ke browser. Langganan mungkin sudah kedaluwarsa." },
+        { error: "Failed to send notification to browser. Subscription may have expired." },
         { status: 500 }
       );
     }

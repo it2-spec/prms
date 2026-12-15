@@ -16,10 +16,12 @@ export default async function ReceivingsPage() {
     "WAREHOUSE",
     "ADMIN_PRODUKSI",
     "ADMIN_INDIRECT",
-    "DEPT_APPROVER",
   ];
-  if (!user || !allowedRoles.includes(user.role)) {
+  if (!user) {
     redirect("/login");
+  }
+  if (!allowedRoles.includes(user.role)) {
+    redirect("/department");
   }
 
   // Batasan Hak Akses Harga:
@@ -134,7 +136,7 @@ export default async function ReceivingsPage() {
     <div className="space-y-4">
       <PageTitle
         title="Receivings"
-        subtitle="Daftar laporan penerimaan barang (incoming material & part)"
+        subtitle="Goods receiving report list (incoming materials & parts)"
         breadcrumb={["Receivings"]}
       />
 

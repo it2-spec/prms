@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/utils";
 import { notifyPrSubmitted } from "@/lib/notifications";
+import { validatePackagingQty } from "@/lib/packaging";
 
 // GET /api/purchase-requests/[id]
 export async function GET(
@@ -37,6 +38,7 @@ export async function GET(
                 name: true,
                 unit: true,
                 packageUnit: true,
+                packageSize: true,
                 ...(isPurchasing ? { lastUnitPrice: true } : {}),
               },
             },
@@ -82,7 +84,7 @@ export async function GET(
     });
 
     if (!pr) {
-      return NextResponse.json({ error: "Purchase Request tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Request not found" }, { status: 404 });
     }
 
     // Self-healing: jika status PR di database masih COMPLETED dari data lama padahal belum di-receiving
@@ -309,13 +311,13 @@ export async function PUT(
     });
 
     if (!pr) {
-      return NextResponse.json({ error: "Purchase Request tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Request not found" }, { status: 404 });
     }
 
     // Hanya bisa diedit jika status masih DRAFT atau PENDING_APPROVAL
     if (!["DRAFT", "PENDING_APPROVAL"].includes(pr.status)) {
       return NextResponse.json(
-        { error: `PR tidak dapat diubah karena sudah berstatus ${pr.status}` },
+        { error: `PR cannot be edited because its status is ${pr.status}` },
         { status: 400 }
       );
     }
@@ -323,7 +325,7 @@ export async function PUT(
     // Validasi wewenang (pemohon atau Purchasing)
     if (user.role !== "PURCHASING" && pr.requestedById !== user.id) {
       return NextResponse.json(
-        { error: "Hanya pemohon atau Purchasing yang dapat mengubah PR ini" },
+        { error: "Only the requester or Purchasing can edit this PR" },
         { status: 403 }
       );
     }
@@ -338,6 +340,37 @@ export async function PUT(
       action, // "DRAFT" | "SUBMIT"
       details,
     } = body;
+
+    if (Array.isArray(details) && details.length > 0) {
+      const masterItemIds = Array.from(
+        new Set(details.map((d: any) => d.itemId).filter((id: any): id is string => Boolean(id)))
+      );
+      if (masterItemIds.length > 0) {
+        const dbItems = await prisma.item.findMany({
+          where: { id: { in: masterItemIds } },
+          select: { id: true, code: true, name: true, unit: true, packageUnit: true, packageSize: true },
+        });
+        const itemMap = new Map(dbItems.map((it) => [it.id, it]));
+        for (let i = 0; i < details.length; i++) {
+          const d = details[i];
+          if (!d.itemId) continue;
+          const dbItem = itemMap.get(d.itemId);
+          if (!dbItem) continue;
+          const pkgCheck = validatePackagingQty(
+            Number(d.qty) || 0,
+            dbItem.packageSize != null ? Number(dbItem.packageSize) : null,
+            dbItem.packageUnit,
+            d.unit || dbItem.unit
+          );
+          if (!pkgCheck.isValid) {
+            return NextResponse.json(
+              { error: `Row #${i + 1} (${dbItem.code} - ${dbItem.name}): ${pkgCheck.message}` },
+              { status: 400 }
+            );
+          }
+        }
+      }
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       // Hapus detail lama jika diberikan details baru
@@ -401,7 +434,7 @@ export async function PUT(
     return NextResponse.json({ success: true, pr: updated });
   } catch (err: any) {
     console.error("PUT /api/purchase-requests/[id] error:", err);
-    return NextResponse.json({ error: err.message || "Gagal memperbarui PR" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to update PR" }, { status: 500 });
   }
 }
 
@@ -427,21 +460,32 @@ export async function DELETE(
     });
 
     if (!pr) {
-      return NextResponse.json({ error: "Purchase Request tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Request not found" }, { status: 404 });
+    }
+
+    // Validasi wewenang (pemohon atau Purchasing)
+    if (user.role !== "PURCHASING" && pr.requestedById !== user.id) {
+      return NextResponse.json(
+        { error: "Only the requester or Purchasing can delete this PR" },
+        { status: 403 }
+      );
     }
 
     // Pastikan belum ada PO yang terbentuk
     const hasPO = pr.details.some((d) => d.poDetails.length > 0);
     if (hasPO) {
       return NextResponse.json(
-        { error: "PR tidak dapat dihapus karena sudah memiliki item yang terbit menjadi Purchase Order" },
+        { error: "PR cannot be deleted because it already has items converted into a Purchase Order" },
         { status: 400 }
       );
     }
 
-    if (!["DRAFT", "CANCELLED", "REJECTED"].includes(pr.status)) {
+    if (!["DRAFT", "PENDING_APPROVAL", "CANCELLED", "REJECTED"].includes(pr.status)) {
       return NextResponse.json(
-        { error: `Hanya PR berstatus DRAFT, REJECTED, atau CANCELLED yang dapat dihapus.` },
+        {
+          error:
+            "Only PRs with status DRAFT, PENDING_APPROVAL, REJECTED, or CANCELLED can be deleted.",
+        },
         { status: 400 }
       );
     }
@@ -453,12 +497,12 @@ export async function DELETE(
       "DELETE_PR",
       "PurchaseRequest",
       id,
-      `Hapus PR ${pr.prNumber}`
+      `Delete PR ${pr.prNumber}`
     );
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error("DELETE /api/purchase-requests/[id] error:", err);
-    return NextResponse.json({ error: err.message || "Gagal menghapus PR" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to delete PR" }, { status: 500 });
   }
 }

@@ -20,18 +20,18 @@ export default async function AuditLogPage() {
     <div className="space-y-4">
       <PageTitle
         title="Audit Log"
-        subtitle="Seluruh perubahan transaksi dicatat (BR-010)"
+        subtitle="All transaction changes are recorded (BR-010)"
         breadcrumb={["Audit Log"]}
       />
       <Card className="overflow-hidden">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500">
             <tr>
-              <th className="px-5 py-3 font-medium">Waktu</th>
+              <th className="px-5 py-3 font-medium">Timestamp</th>
               <th className="px-5 py-3 font-medium">User</th>
-              <th className="px-5 py-3 font-medium">Aksi</th>
+              <th className="px-5 py-3 font-medium">Action</th>
               <th className="px-5 py-3 font-medium">Entity</th>
-              <th className="px-5 py-3 font-medium">Detail</th>
+              <th className="px-5 py-3 font-medium">Details</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -50,7 +50,7 @@ export default async function AuditLogPage() {
             ))}
           </tbody>
         </table>
-        {logs.length === 0 && <EmptyState message="Belum ada audit log." />}
+        {logs.length === 0 && <EmptyState message="No audit logs yet." />}
       </Card>
     </div>
   );

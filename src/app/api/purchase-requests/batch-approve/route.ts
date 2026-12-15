@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Hanya Supervisor Departemen (DEPT_APPROVER) yang berwenang menyetujui Purchase Request.",
+            "Only a Department Supervisor (DEPT_APPROVER) is authorized to approve Purchase Requests.",
         },
         { status: 403 }
       );
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const userDepts = Array.isArray(user.departments) ? user.departments : [];
     if (userDepts.length === 0) {
       return NextResponse.json(
-        { error: "Akun Anda belum dikaitkan dengan departemen apapun." },
+        { error: "Your account is not assigned to any department." },
         { status: 403 }
       );
     }
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     if (!Array.isArray(prIds) || prIds.length === 0) {
       return NextResponse.json(
-        { error: "Pilih minimal 1 Purchase Request untuk diproses." },
+        { error: "Select at least 1 Purchase Request to process." },
         { status: 400 }
       );
     }
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Tidak ada Purchase Request yang memenuhi syarat untuk disetujui (mungkin sudah disetujui atau bukan dari departemen Anda).",
+            "No eligible Purchase Requests found for approval (they may already be approved or belong to another department).",
         },
         { status: 400 }
       );
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
         "BATCH_APPROVE_PR",
         "PurchaseRequest",
         eligibleIds[0],
-        `Batch setujui ${eligibleIds.length} PR (${prNumbersSummary}) oleh ${user.name}`
+        `Batch approve ${eligibleIds.length} PR(s) (${prNumbersSummary}) by ${user.name}`
       );
 
       // Kirim notifikasi secara asynchronous
@@ -114,12 +114,12 @@ export async function POST(req: NextRequest) {
         success: true,
         count: eligibleIds.length,
         approvedIds: eligibleIds,
-        message: `Berhasil menyetujui ${eligibleIds.length} Purchase Request sekaligus.`,
+        message: `Successfully approved ${eligibleIds.length} Purchase Request(s).`,
       });
     } else if (action === "REJECT") {
       if (!reason || reason.trim() === "") {
         return NextResponse.json(
-          { error: "Alasan penolakan wajib diisi untuk penolakan massal." },
+          { error: "Rejection reason is required for batch rejection." },
           { status: 400 }
         );
       }
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
         "BATCH_REJECT_PR",
         "PurchaseRequest",
         eligibleIds[0],
-        `Batch tolak ${eligibleIds.length} PR (${prNumbersSummary}) alasan: ${reason.trim()}`
+        `Batch reject ${eligibleIds.length} PR(s) (${prNumbersSummary}) reason: ${reason.trim()}`
       );
 
       Promise.allSettled(
@@ -160,15 +160,15 @@ export async function POST(req: NextRequest) {
         success: true,
         count: eligibleIds.length,
         rejectedIds: eligibleIds,
-        message: `${eligibleIds.length} Purchase Request telah ditolak.`,
+        message: `${eligibleIds.length} Purchase Request(s) rejected.`,
       });
     }
 
-    return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid action." }, { status: 400 });
   } catch (error: any) {
     console.error("POST /api/purchase-requests/batch-approve error:", error);
     return NextResponse.json(
-      { error: error.message || "Gagal memproses batch approval PR" },
+      { error: error.message || "Failed to process batch PR approval" },
       { status: 500 }
     );
   }

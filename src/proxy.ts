@@ -69,11 +69,13 @@ export async function proxy(request: NextRequest) {
       DEPT_APPROVER: [
         "/department",
         "/purchasing/purchase-requests",
-        "/purchasing/receivings",
       ],
     };
     const allowed = sections[payload.role] ?? [];
-    const inAllowed = allowed.some((s) => pathname.startsWith(s));
+    const isSupplierPoPrint =
+      payload.role === "SUPPLIER" &&
+      /^\/purchasing\/purchase-orders\/[^/]+\/print$/.test(pathname);
+    const inAllowed = allowed.some((s) => pathname.startsWith(s)) || isSupplierPoPrint;
     if (!isPublic && !inAllowed) {
       const url = new URL(roleHome[payload.role] ?? "/dashboard", request.url);
       return NextResponse.redirect(url);

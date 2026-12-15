@@ -97,10 +97,10 @@ export function PurchasingCharts({
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                   <TrendingUp className="h-4 w-4" />
                 </span>
-                <h3 className="text-base font-bold text-slate-800">Tren Pengeluaran PO Bulanan</h3>
+                <h3 className="text-base font-bold text-slate-800">Monthly PO Spend Trend</h3>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Visualisasi arus belanja dan volume pesanan selama 6 bulan terakhir
+                Spend flow and order volume visualization over the last 6 months
               </p>
             </div>
 
@@ -115,7 +115,7 @@ export function PurchasingCharts({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Nominal (Rp)
+                Amount (Rp)
               </button>
               <button
                 type="button"
@@ -134,23 +134,23 @@ export function PurchasingCharts({
           {/* Quick Stats Banner */}
           <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50/80 p-3 text-xs sm:gap-4">
             <div>
-              <span className="text-[11px] text-slate-500">Total Periode Ini</span>
+              <span className="text-[11px] text-slate-500">Period Total</span>
               <div className="mt-0.5 font-bold text-slate-800">
                 {metricMode === "amount"
                   ? formatCompactRupiah(summary.totalSpendAmount)
-                  : `${summary.totalPoCount} PO`}
+                  : `${summary.totalPoCount} POs`}
               </div>
             </div>
             <div>
-              <span className="text-[11px] text-slate-500">Rata-rata / Bulan</span>
+              <span className="text-[11px] text-slate-500">Monthly Average</span>
               <div className="mt-0.5 font-bold text-blue-600">
                 {metricMode === "amount"
                   ? formatCompactRupiah(summary.avgSpendPerMonth)
-                  : `${Math.round(summary.totalPoCount / (monthlyData.length || 1))} PO`}
+                  : `${Math.round(summary.totalPoCount / (monthlyData.length || 1))} POs`}
               </div>
             </div>
             <div>
-              <span className="text-[11px] text-slate-500">Bulan Tertinggi</span>
+              <span className="text-[11px] text-slate-500">Peak Month</span>
               <div className="mt-0.5 font-bold text-emerald-600 truncate">
                 {peakMonth.totalAmount > 0
                   ? `${peakMonth.label} (${formatCompactRupiah(peakMonth.totalAmount)})`
@@ -199,7 +199,7 @@ export function PurchasingCharts({
                         <div className="text-blue-300 font-mono font-medium">
                           {formatMoney(d.totalAmount)}
                         </div>
-                        <div className="text-[10px] text-slate-300">{d.poCount} PO Terbit</div>
+                        <div className="text-[10px] text-slate-300">{d.poCount} POs Issued</div>
                         <div className="absolute left-1/2 -bottom-1 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                       </div>
                     )}
@@ -240,10 +240,10 @@ export function PurchasingCharts({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                 <CheckCircle2 className="h-4 w-4" />
               </span>
-              <h3 className="text-base font-bold text-slate-800">Status Realisasi PO</h3>
+              <h3 className="text-base font-bold text-slate-800">PO Fulfillment Status</h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Rasio pemenuhan kedatangan barang dari vendor
+              Vendor goods arrival fulfillment ratio
             </p>
           </div>
 
@@ -294,7 +294,7 @@ export function PurchasingCharts({
               {hoveredStatus ? (
                 <>
                   <span className="text-xs font-semibold text-slate-500">{hoveredStatus.label}</span>
-                  <span className="text-xl font-extrabold text-slate-800">{hoveredStatus.count} PO</span>
+                  <span className="text-xl font-extrabold text-slate-800">{hoveredStatus.count} POs</span>
                   <span className="text-[10px] font-medium text-slate-400">
                     {formatCompactRupiah(hoveredStatus.totalAmount)}
                   </span>
@@ -302,8 +302,8 @@ export function PurchasingCharts({
               ) : (
                 <>
                   <span className="text-2xl font-black text-slate-800">{summary.completionRate}%</span>
-                  <span className="text-[11px] font-medium text-emerald-600">Selesai (Closed)</span>
-                  <span className="text-[10px] text-slate-400">{summary.totalPoCount} Total PO</span>
+                  <span className="text-[11px] font-medium text-emerald-600">Completed (Closed)</span>
+                  <span className="text-[10px] text-slate-400">{summary.totalPoCount} Total POs</span>
                 </>
               )}
             </div>
@@ -349,10 +349,10 @@ export function PurchasingCharts({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
                 <Award className="h-4 w-4" />
               </span>
-              <h3 className="text-base font-bold text-slate-800">Top 5 Supplier Terbesar (Pareto Belanja)</h3>
+              <h3 className="text-base font-bold text-slate-800">Top 5 Suppliers (Spend Pareto)</h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Ranking supplier dengan akumulasi nominal pesanan tertinggi
+              Suppliers ranked by highest cumulative order amount
             </p>
           </div>
 
@@ -360,14 +360,14 @@ export function PurchasingCharts({
             href="/purchasing/purchase-orders"
             className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
           >
-            Lihat Semua PO
+            View All POs
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {topSuppliers.length === 0 ? (
           <div className="my-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-            Belum ada transaksi Purchase Order. Data ranking supplier akan otomatis terisi setelah PO dibuat atau diimpor.
+            No Purchase Order transactions yet. Supplier rankings will populate automatically once POs are created or imported.
           </div>
         ) : (
           <div className="mt-5 space-y-4">
@@ -403,7 +403,7 @@ export function PurchasingCharts({
                           </span>
                         </div>
                         <div className="text-xs text-slate-500">
-                          {supplier.poCount} Pesanan Diterbitkan · Kontribusi {supplier.sharePercent.toFixed(1)}% dari total belanja
+                          {supplier.poCount} Orders Issued · {supplier.sharePercent.toFixed(1)}% share of total spend
                         </div>
                       </div>
                     </div>

@@ -127,11 +127,11 @@ export function WarehouseCharts({
                   <Layers className="h-4 w-4" />
                 </span>
                 <h3 className="text-base font-bold text-slate-800">
-                  Arus Mutasi Material: Masuk (IN) vs Keluar (OUT)
+                  Material Flow: Incoming (IN) vs Outgoing (OUT)
                 </h3>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Perbandingan kuantitas material masuk dari PO vs pengeluaran ke produksi (6 bulan terakhir)
+                Comparison of incoming material quantities from POs vs outgoing to production (last 6 months)
               </p>
             </div>
 
@@ -146,7 +146,7 @@ export function WarehouseCharts({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Satuan Dasar (kg/ltr)
+                Base Unit (kg/ltr)
               </button>
               <button
                 type="button"
@@ -157,7 +157,7 @@ export function WarehouseCharts({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Kemasan (Pail/Can)
+                Package (Pail/Can)
               </button>
             </div>
           </div>
@@ -169,7 +169,7 @@ export function WarehouseCharts({
                 <ArrowDownToLine className="h-4 w-4" />
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Total Masuk (IN)</span>
+                <span className="text-[11px] text-slate-500">Total Incoming (IN)</span>
                 <div className="font-extrabold text-emerald-700">
                   {formatQtyDisplay(
                     unitMode === "base"
@@ -177,7 +177,7 @@ export function WarehouseCharts({
                       : monthlyMutations.reduce((a, b) => a + b.inPackageQty, 0)
                   )}{" "}
                   <span className="text-[10px] font-normal text-slate-500">
-                    {unitMode === "base" ? "kg/ltr" : "Kemasan"}
+                    {unitMode === "base" ? "kg/ltr" : "Packages"}
                   </span>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export function WarehouseCharts({
                 <ArrowUpFromLine className="h-4 w-4" />
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Total Keluar (OUT)</span>
+                <span className="text-[11px] text-slate-500">Total Outgoing (OUT)</span>
                 <div className="font-extrabold text-rose-700">
                   {formatQtyDisplay(
                     unitMode === "base"
@@ -196,7 +196,7 @@ export function WarehouseCharts({
                       : monthlyMutations.reduce((a, b) => a + b.outPackageQty, 0)
                   )}{" "}
                   <span className="text-[10px] font-normal text-slate-500">
-                    {unitMode === "base" ? "kg/ltr" : "Kemasan"}
+                    {unitMode === "base" ? "kg/ltr" : "Packages"}
                   </span>
                 </div>
               </div>
@@ -207,7 +207,7 @@ export function WarehouseCharts({
                 <Package className="h-4 w-4" />
               </div>
               <div>
-                <span className="text-[11px] text-slate-500">Net Flow Mutasi</span>
+                <span className="text-[11px] text-slate-500">Net Movement Flow</span>
                 <div
                   className={`font-extrabold ${
                     summary.netQty >= 0 ? "text-blue-700" : "text-amber-700"
@@ -216,7 +216,7 @@ export function WarehouseCharts({
                   {summary.netQty >= 0 ? "+" : ""}
                   {formatQtyDisplay(summary.netQty)}{" "}
                   <span className="text-[10px] font-normal text-slate-500">
-                    {unitMode === "base" ? "kg/ltr" : "Kemasan"}
+                    {unitMode === "base" ? "kg/ltr" : "Packages"}
                   </span>
                 </div>
               </div>
@@ -272,10 +272,10 @@ export function WarehouseCharts({
                         <div className="font-semibold text-slate-200">{d.label}</div>
                         <div className="flex items-center justify-center gap-3 mt-1 font-mono text-[11px]">
                           <span className="text-emerald-400">
-                            IN: {formatQtyDisplay(inVal)} {unitMode === "base" ? "kg" : "Kemasan"}
+                            IN: {formatQtyDisplay(inVal)} {unitMode === "base" ? "kg" : "Packages"}
                           </span>
                           <span className="text-rose-400">
-                            OUT: {formatQtyDisplay(outVal)} {unitMode === "base" ? "kg" : "Kemasan"}
+                            OUT: {formatQtyDisplay(outVal)} {unitMode === "base" ? "kg" : "Packages"}
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5">
@@ -329,11 +329,11 @@ export function WarehouseCharts({
             <div className="mt-2 flex items-center justify-center gap-6 border-t border-slate-100 pt-3 text-xs text-slate-600">
               <div className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-xs bg-emerald-500" />
-                <span>Barang Masuk (IN - Receiving)</span>
+                <span>Incoming Goods (IN - Receiving)</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-3 w-3 rounded-xs bg-rose-500" />
-                <span>Barang Keluar (OUT - Outgoing Produksi)</span>
+                <span>Outgoing Goods (OUT - Production Issue)</span>
               </div>
             </div>
           </div>
@@ -346,10 +346,10 @@ export function WarehouseCharts({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                 <CheckCircle2 className="h-4 w-4" />
               </span>
-              <h3 className="text-base font-bold text-slate-800">Backlog & Kedatangan PO</h3>
+              <h3 className="text-base font-bold text-slate-800">PO Backlog &amp; Arrival Status</h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Status penerimaan barang dari pesanan pembelian
+              Receiving fulfillment status of purchase orders
             </p>
           </div>
 
@@ -406,7 +406,7 @@ export function WarehouseCharts({
                     {hoveredFulfillment.count} PO
                   </span>
                   <span className="text-[10px] font-medium text-slate-400">
-                    {Math.round((hoveredFulfillment.count / totalFulfillmentCount) * 100)}% dari total
+                    {Math.round((hoveredFulfillment.count / totalFulfillmentCount) * 100)}% of total
                   </span>
                 </>
               ) : (
@@ -414,8 +414,8 @@ export function WarehouseCharts({
                   <span className="text-2xl font-black text-slate-800">
                     {summary.fulfillmentRate}%
                   </span>
-                  <span className="text-[11px] font-medium text-emerald-600">Lengkap Diterima</span>
-                  <span className="text-[10px] text-slate-400">{summary.totalPos} Total PO</span>
+                  <span className="text-[11px] font-medium text-emerald-600">Fully Received</span>
+                  <span className="text-[10px] text-slate-400">{summary.totalPos} Total POs</span>
                 </>
               )}
             </div>
@@ -466,10 +466,10 @@ export function WarehouseCharts({
               </span>
               <div>
                 <h3 className="text-base font-bold text-slate-800">
-                  Material Teraktif (Fast-Moving)
+                  Fast-Moving Materials
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Item dengan frekuensi mutasi keluar tertinggi ke jalur produksi
+                  Items with the highest outgoing frequency to production lines
                 </p>
               </div>
             </div>
@@ -478,14 +478,14 @@ export function WarehouseCharts({
               href="/warehouse/stock"
               className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
             >
-              Stok Material
+              Material Stock
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {fastMovingItems.length === 0 ? (
             <div className="my-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-              Belum ada mutasi material yang tercatat. Data material teraktif akan terisi otomatis setelah transaksi incoming atau outgoing dilakukan.
+              No material movements recorded yet. Fast-moving item data will populate automatically once incoming or outgoing transactions occur.
             </div>
           ) : (
             <div className="mt-4 space-y-3.5">
@@ -508,7 +508,7 @@ export function WarehouseCharts({
                             {item.name}
                           </div>
                           <div className="text-[11px] text-slate-500 font-mono">
-                            {item.code} {item.packageUnit ? `· Satuan: ${item.packageUnit}` : ""}
+                            {item.code} {item.packageUnit ? `· Unit: ${item.packageUnit}` : ""}
                           </div>
                         </div>
                       </div>
@@ -518,7 +518,7 @@ export function WarehouseCharts({
                           {formatQtyDisplay(item.outBaseQty)} {item.unit || "kg"}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          Masuk: {formatQtyDisplay(item.inBaseQty)} {item.unit || "kg"}
+                          In: {formatQtyDisplay(item.inBaseQty)} {item.unit || "kg"}
                         </div>
                       </div>
                     </div>
@@ -547,10 +547,10 @@ export function WarehouseCharts({
                 </span>
                 <div>
                   <h3 className="text-base font-bold text-slate-800">
-                    Alokasi Pengeluaran per Departemen
+                    Outgoing Allocation by Department
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Proporsi penyaluran barang ke departemen produksi & indirect
+                    Share of material issues to production &amp; indirect departments
                   </p>
                 </div>
               </div>
@@ -559,14 +559,14 @@ export function WarehouseCharts({
                 href="/warehouse/outgoing/history"
                 className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
               >
-                Riwayat Outgoing
+                Outgoing History
                 <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {deptUsage.length === 0 ? (
               <div className="my-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-                Belum ada pengeluaran material ke departemen. Data akan terisi setelah transaksi form Outgoing dibuat.
+                No material issues to departments yet. Data will populate once outgoing transactions are recorded.
               </div>
             ) : (
               <div className="mt-4 space-y-3.5">
@@ -615,7 +615,7 @@ export function WarehouseCharts({
           </div>
 
           <div className="mt-4 rounded-lg bg-purple-50/50 p-3 text-xs text-purple-900 border border-purple-100">
-            💡 <strong>Info Gudang</strong>: Penyeragaman nama departemen (*Painting Plan 1* & *Painting Plan 2*) memastikan alokasi pemakaian material tercatat akurat.
+            💡 <strong>Warehouse Note</strong>: Standardized department naming (*Painting Plan 1* &amp; *Painting Plan 2*) ensures accurate material usage allocation.
           </div>
         </div>
       </div>

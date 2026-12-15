@@ -171,7 +171,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("[GET /api/purchasing/analytics/export] Error:", err);
     return NextResponse.json(
-      { error: "Gagal mengekspor data analitik" },
+      { error: "Failed to export analytics data" },
       { status: 500 },
     );
   }

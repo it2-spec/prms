@@ -20,13 +20,13 @@ export async function POST(
     }
 
     const body = await req.json().catch(() => ({}));
-    const { signerName, signatureImage } = body;
+    const { signerName, signatureImage, stampImage, saveStampAsDefault } = body;
 
     if (!signerName || !signerName.trim()) {
-      return NextResponse.json({ error: "Nama penanda tangan wajib diisi" }, { status: 400 });
+      return NextResponse.json({ error: "Signer name is required" }, { status: 400 });
     }
     if (!signatureImage || !signatureImage.startsWith("data:image/")) {
-      return NextResponse.json({ error: "Format tanda tangan tidak valid" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid signature format" }, { status: 400 });
     }
 
     const po = await prisma.purchaseOrder.findUnique({
@@ -35,53 +35,66 @@ export async function POST(
     });
 
     if (!po) {
-      return NextResponse.json({ error: "Purchase Order tidak ditemukan" }, { status: 404 });
+      return NextResponse.json({ error: "Purchase Order not found" }, { status: 404 });
     }
 
     if (po.supplierId !== dbUser.supplierId) {
       return NextResponse.json(
-        { error: "Akses ditolak. PO ini bukan milik perusahaan Anda." },
+        { error: "Access denied. This PO does not belong to your company." },
         { status: 403 }
       );
     }
 
+    const resolvedStamp =
+      typeof stampImage === "string" && stampImage.startsWith("data:image/")
+        ? stampImage
+        : po.supplier.stampImage ?? "";
+
+    if (!resolvedStamp || !resolvedStamp.startsWith("data:image/")) {
+      return NextResponse.json(
+        { error: "Supplier company stamp is required." },
+        { status: 400 }
+      );
+    }
+
+    if (resolvedStamp.length > 2_500_000) {
+      return NextResponse.json(
+        { error: "Stamp image is too large. Please use a file up to 5 MB." },
+        { status: 400 }
+      );
+    }
+
+    const shouldSaveDefault = saveStampAsDefault !== false;
     const now = new Date();
-    let updatedPo;
-    try {
-      updatedPo = await prisma.purchaseOrder.update({
+
+    await prisma.$transaction(async (tx) => {
+      await tx.purchaseOrder.update({
         where: { id },
         data: {
           supplierAcceptedAt: now,
           supplierAcceptedByName: signerName.trim(),
           supplierAcceptedSignature: signatureImage,
+          supplierAcceptedStamp: resolvedStamp,
         },
       });
-    } catch (updateErr: any) {
-      console.warn(
-        "[accept] Prisma update error, executing raw SQL fallback:",
-        updateErr?.message
-      );
-      await prisma.$executeRawUnsafe(
-        `UPDATE "PurchaseOrder" SET "supplierAcceptedAt" = $1, "supplierAcceptedByName" = $2, "supplierAcceptedSignature" = $3 WHERE "id" = $4`,
-        now,
-        signerName.trim(),
-        signatureImage,
-        id
-      );
-      updatedPo = await prisma.purchaseOrder.findUnique({
-        where: { id },
-      });
-    }
+
+      if (shouldSaveDefault) {
+        await tx.supplier.update({
+          where: { id: po.supplierId },
+          data: { stampImage: resolvedStamp },
+        });
+      }
+    });
 
     await writeAuditLog(
       user,
       "SUPPLIER_ACCEPT_PO",
       "PurchaseOrder",
       po.id,
-      `Supplier ${po.supplier.name} (${signerName}) telah menerima & menandatangani PO ${po.poNumber}`
+      `Supplier ${po.supplier.name} (${signerName}) accepted & signed PO ${po.poNumber} with company stamp`
     );
 
-    // Kirim notifikasi In-App & Web Push ke Purchasing
+    // Send In-App & Web Push notification to Purchasing
     await notifySupplierAcceptedPo({
       poId: po.id,
       poNumber: po.poNumber,
@@ -97,7 +110,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: "PO berhasil diterima dan ditandatangani.",
+      message: "PO successfully accepted and signed.",
       acceptedAt: now.toISOString(),
       acceptedByName: signerName.trim(),
     });

@@ -250,8 +250,38 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Incoming-Centric Reconcile: Hanya proses PO yang ada di file Incoming ─
-    const reconciled = [];
+    type MatchType = "EXACT" | "FUZZY" | "ALIAS" | "QTY_MATCH" | "NONE";
+    type QtyProposalEvidence = {
+      key: string;
+      incomingCode: string;
+      incomingDescription: string;
+      targetItemId: string;
+      targetItemCode: string;
+      targetItemName: string;
+      poNumber: string;
+    };
+
+    const reconciled: any[] = [];
     const notInDB: string[] = [];
+    const qtyProposalEvidence: QtyProposalEvidence[] = [];
+
+    function resolveQtyMatch(
+      incQty: number,
+      poItem: { orderedQty: number; packageSize: number | null }
+    ): number | null {
+      if (incQty <= 0 || poItem.orderedQty <= 0) return null;
+      if (Math.abs(incQty - poItem.orderedQty) < 0.001) {
+        return incQty;
+      }
+      if (
+        poItem.packageSize &&
+        poItem.packageSize > 1 &&
+        Math.abs(incQty * poItem.packageSize - poItem.orderedQty) < 0.001
+      ) {
+        return Math.round(incQty * poItem.packageSize * 100) / 100;
+      }
+      return null;
+    }
 
     for (const [normPO, inPO] of incomingPOMap.entries()) {
       const dbPO = dbPOMap.get(normPO);
@@ -270,14 +300,18 @@ export async function POST(req: NextRequest) {
         const dbPaintingCode = (d.item.paintingCode || "").toUpperCase();
         const dbItemName = d.item.name;
         let matched: IncomingItem | null = null;
-        let matchType: "EXACT" | "FUZZY" | "ALIAS" | "NONE" = "NONE";
+        let matchType: MatchType = "NONE";
         let matchScore = 0;
 
-        // 0. Prioritas 0: Cek Saved Alias (Database & Memory)
+        const masterPkgSize = d.item.packageSize ? Number(d.item.packageSize) : null;
+
+        // 0. Prioritas 0: Cek Saved Alias (Database & Memory) — Qty-aware jika ada > 1 kandidat alias
+        const aliasCandidates: { inc: IncomingItem; score: number }[] = [];
         for (const inc of availableIncoming) {
           const key = inc.code || normalizeName(inc.description);
           if (claimedKeys.has(key)) continue;
 
+          let matchedAliasScore = 0;
           let savedTarget: string | null = null;
           if (inc.code && itemAliases[inc.code.toUpperCase()]) {
             savedTarget = itemAliases[inc.code.toUpperCase()];
@@ -300,41 +334,52 @@ export async function POST(req: NextRequest) {
               (d.item.code && targetUpper === d.item.code.toUpperCase());
 
             if (isMatch) {
-              matched = inc;
-              matchType = "ALIAS";
-              matchScore = 100;
-              break;
+              matchedAliasScore = 100;
             }
           }
 
           // Cek juga alias langsung di d.item.aliases (termasuk fuzzy kemiripan nama terhadap alias)
-          if (!matched && d.item.aliases && d.item.aliases.length > 0) {
+          if (matchedAliasScore === 0 && d.item.aliases && d.item.aliases.length > 0) {
             const normDesc = normalizeName(inc.description);
             const normCode = inc.code ? normalizeName(inc.code) : "";
             const hasDirectAlias = d.item.aliases.some(
               (a) => a.aliasNorm === normDesc || (normCode && a.aliasNorm === normCode)
             );
             if (hasDirectAlias) {
-              matched = inc;
-              matchType = "ALIAS";
-              matchScore = 100;
-              break;
-            }
-
-            // Kemiripan mirip (Fuzzy) terhadap alias yang sudah pernah disimpan
-            const fuzzyAlias = findBestMatch(
-              inc.description,
-              d.item.aliases,
-              (a) => a.alias,
-              0.85
-            );
-            if (fuzzyAlias && fuzzyAlias.score >= 0.85) {
-              matched = inc;
-              matchType = "ALIAS";
-              matchScore = Math.round(fuzzyAlias.score * 100);
-              break;
+              matchedAliasScore = 100;
+            } else {
+              const fuzzyAlias = findBestMatch(
+                inc.description,
+                d.item.aliases,
+                (a) => a.alias,
+                0.85
+              );
+              if (fuzzyAlias && fuzzyAlias.score >= 0.85) {
+                matchedAliasScore = Math.round(fuzzyAlias.score * 100);
+              }
             }
           }
+
+          if (matchedAliasScore > 0) {
+            aliasCandidates.push({ inc, score: matchedAliasScore });
+          }
+        }
+
+        if (aliasCandidates.length > 0) {
+          const qtyPreferred =
+            aliasCandidates.length > 1
+              ? aliasCandidates.find(
+                  (c) =>
+                    resolveQtyMatch(c.inc.receivedQty, {
+                      orderedQty: d.qty,
+                      packageSize: masterPkgSize,
+                    }) !== null
+                )
+              : undefined;
+          const chosenAlias = qtyPreferred || aliasCandidates[0];
+          matched = chosenAlias.inc;
+          matchType = "ALIAS";
+          matchScore = chosenAlias.score;
         }
 
         // 1. Prioritas 1: cocokkan berdasarkan KODE ITEM atau PAINTING CODE (paling andal)
@@ -385,7 +430,6 @@ export async function POST(req: NextRequest) {
         const receivedQty = matched?.receivedQty ?? 0;
 
         // ── Kunci Konversi Pail/Kemasan dari Master Item ──────────────────
-        const masterPkgSize = d.item.packageSize ? Number(d.item.packageSize) : null;
         const packageUnit = d.item.packageUnit || d.packageUnit || null;
 
         const packageQty = masterPkgSize && masterPkgSize > 0
@@ -419,12 +463,197 @@ export async function POST(req: NextRequest) {
           completionPct,
           status,
           suratJalans: matched?.suratJalans ?? [],
-          matchType,
+          matchType: matchType as MatchType,
           matchScore,
           incomingDescription: matched?.description ?? null,
           incomingCode: matched?.code ?? null,
         };
       });
+
+      // ── Pass 0.5: Deteksi & Tukar Otomatis Alias/Fuzzy yang Tertukar bila Qty Pas 100% ──
+      const swappedIndices = new Set<number>();
+      for (let i = 0; i < itemReconcile.length; i++) {
+        if (swappedIndices.has(i)) continue;
+        const a = itemReconcile[i];
+        if (!a.incomingDescription) continue;
+        if (a.matchType !== "ALIAS" && a.matchType !== "FUZZY") continue;
+        if (resolveQtyMatch(a.receivedQty, a) !== null) continue;
+
+        for (let j = i + 1; j < itemReconcile.length; j++) {
+          if (swappedIndices.has(j)) continue;
+          const b = itemReconcile[j];
+          if (!b.incomingDescription) continue;
+          if (b.matchType !== "ALIAS" && b.matchType !== "FUZZY") continue;
+          if (resolveQtyMatch(b.receivedQty, b) !== null) continue;
+
+          const aFromB = resolveQtyMatch(b.receivedQty, a);
+          const bFromA = resolveQtyMatch(a.receivedQty, b);
+          if (aFromB === null || bFromA === null) continue;
+
+          swappedIndices.add(i);
+          swappedIndices.add(j);
+
+          const aOrigDesc = a.incomingDescription;
+          const aOrigCode = a.incomingCode;
+          const aOrigSJs = a.suratJalans;
+          const bOrigDesc = b.incomingDescription;
+          const bOrigCode = b.incomingCode;
+          const bOrigSJs = b.suratJalans;
+
+          const makeSwappedUpdate = (
+            target: typeof a,
+            newReceivedQty: number,
+            newDesc: string,
+            newCode: string | null,
+            newSJs: string[]
+          ) => {
+            const receivedPackageQty =
+              target.packageSize && target.packageSize > 0
+                ? Math.round((newReceivedQty / target.packageSize) * 100) / 100
+                : null;
+            const completionPct =
+              target.orderedQty > 0
+                ? newReceivedQty >= target.orderedQty
+                  ? 100
+                  : Math.min(99, Math.floor((newReceivedQty / target.orderedQty) * 100))
+                : 0;
+            const status =
+              completionPct >= 100
+                ? ("COMPLETE" as const)
+                : completionPct > 0
+                ? ("PARTIAL" as const)
+                : ("PENDING" as const);
+            return {
+              ...target,
+              receivedQty: newReceivedQty,
+              receivedPackageQty,
+              completionPct,
+              status,
+              suratJalans: newSJs,
+              matchType: "QTY_MATCH" as MatchType,
+              matchScore: 96,
+              incomingDescription: newDesc,
+              incomingCode: newCode,
+            };
+          };
+
+          itemReconcile[i] = makeSwappedUpdate(a, aFromB, bOrigDesc, bOrigCode, bOrigSJs);
+          itemReconcile[j] = makeSwappedUpdate(b, bFromA, aOrigDesc, aOrigCode, aOrigSJs);
+
+          const keyA = normalizeName(bOrigDesc || bOrigCode || "");
+          if (keyA) {
+            qtyProposalEvidence.push({
+              key: keyA,
+              incomingCode: bOrigCode || "",
+              incomingDescription: bOrigDesc,
+              targetItemId: a.itemId,
+              targetItemCode: a.code || "",
+              targetItemName: a.description,
+              poNumber: dbPO.poNumber,
+            });
+          }
+          const keyB = normalizeName(aOrigDesc || aOrigCode || "");
+          if (keyB) {
+            qtyProposalEvidence.push({
+              key: keyB,
+              incomingCode: aOrigCode || "",
+              incomingDescription: aOrigDesc,
+              targetItemId: b.itemId,
+              targetItemCode: b.code || "",
+              targetItemName: b.description,
+              poNumber: dbPO.poNumber,
+            });
+          }
+          break;
+        }
+      }
+
+      // ── Pass 1: Unique 1-to-1 Qty Signature Match di dalam PO ini ────────
+      const unmatchedPoIndices = itemReconcile
+        .map((it, idx) => (it.matchType === "NONE" ? idx : -1))
+        .filter((idx) => idx !== -1);
+      const unclaimedIncoming = availableIncoming.filter(
+        (inc) => !claimedKeys.has(inc.code || normalizeName(inc.description))
+      );
+
+      if (unmatchedPoIndices.length > 0 && unclaimedIncoming.length > 0) {
+        const poCandidatesByInc = new Map<number, number[]>();
+        const incCandidatesByPo = new Map<number, { incIdx: number; resolvedQty: number }[]>();
+
+        for (const poIdx of unmatchedPoIndices) {
+          const poItem = itemReconcile[poIdx];
+          for (let incIdx = 0; incIdx < unclaimedIncoming.length; incIdx++) {
+            const inc = unclaimedIncoming[incIdx];
+            const resolvedQty = resolveQtyMatch(inc.receivedQty, poItem);
+            if (resolvedQty !== null) {
+              const incList = incCandidatesByPo.get(poIdx) || [];
+              incList.push({ incIdx, resolvedQty });
+              incCandidatesByPo.set(poIdx, incList);
+
+              const poList = poCandidatesByInc.get(incIdx) || [];
+              poList.push(poIdx);
+              poCandidatesByInc.set(incIdx, poList);
+            }
+          }
+        }
+
+        for (const poIdx of unmatchedPoIndices) {
+          const incCands = incCandidatesByPo.get(poIdx);
+          if (!incCands || incCands.length !== 1) continue;
+          const { incIdx, resolvedQty } = incCands[0];
+          const poCands = poCandidatesByInc.get(incIdx);
+          if (!poCands || poCands.length !== 1) continue;
+
+          const inc = unclaimedIncoming[incIdx];
+          const poItem = itemReconcile[poIdx];
+          const key = inc.code || normalizeName(inc.description);
+          claimedKeys.add(key);
+
+          const masterPkgSize = poItem.packageSize;
+          const receivedPackageQty =
+            masterPkgSize && masterPkgSize > 0
+              ? Math.round((resolvedQty / masterPkgSize) * 100) / 100
+              : null;
+          const completionPct =
+            poItem.orderedQty > 0
+              ? resolvedQty >= poItem.orderedQty
+                ? 100
+                : Math.min(99, Math.floor((resolvedQty / poItem.orderedQty) * 100))
+              : 0;
+          const status =
+            completionPct >= 100
+              ? ("COMPLETE" as const)
+              : completionPct > 0
+              ? ("PARTIAL" as const)
+              : ("PENDING" as const);
+
+          itemReconcile[poIdx] = {
+            ...poItem,
+            receivedQty: resolvedQty,
+            receivedPackageQty,
+            completionPct,
+            status,
+            suratJalans: inc.suratJalans,
+            matchType: "QTY_MATCH",
+            matchScore: 95,
+            incomingDescription: inc.description,
+            incomingCode: inc.code,
+          };
+
+          const proposalKey = normalizeName(inc.description || inc.code || "");
+          if (proposalKey) {
+            qtyProposalEvidence.push({
+              key: proposalKey,
+              incomingCode: inc.code,
+              incomingDescription: inc.description,
+              targetItemId: poItem.itemId,
+              targetItemCode: poItem.code || "",
+              targetItemName: poItem.description,
+              poNumber: dbPO.poNumber,
+            });
+          }
+        }
+      }
 
       // Item PO yang belum terpenuhi (unclaimed PO items) untuk suggestion
       const unfulfilledPOItems = itemReconcile.filter((i) => i.receivedQty < i.orderedQty);
@@ -572,6 +801,151 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // ── Pass 2: Snowball Learned Alias lintas PO dalam file upload yang sama ─
+    const evidenceByKey = new Map<string, QtyProposalEvidence[]>();
+    for (const ev of qtyProposalEvidence) {
+      const list = evidenceByKey.get(ev.key) || [];
+      list.push(ev);
+      evidenceByKey.set(ev.key, list);
+    }
+
+    const unambiguousLearnedAliases = new Map<
+      string,
+      {
+        targetItemId: string;
+        targetItemCode: string;
+        targetItemName: string;
+        incomingCode: string;
+        incomingDescription: string;
+        poNumbers: string[];
+      }
+    >();
+
+    for (const [key, evList] of evidenceByKey.entries()) {
+      const targetIds = new Set(evList.map((e) => e.targetItemId));
+      if (targetIds.size !== 1) continue; // Abaikan jika ambigu menunjuk ke 2 item berbeda
+      const first = evList[0];
+      const poNumbers = Array.from(new Set(evList.map((e) => e.poNumber)));
+      unambiguousLearnedAliases.set(key, {
+        targetItemId: first.targetItemId,
+        targetItemCode: first.targetItemCode,
+        targetItemName: first.targetItemName,
+        incomingCode: first.incomingCode,
+        incomingDescription: first.incomingDescription,
+        poNumbers,
+      });
+    }
+
+    if (unambiguousLearnedAliases.size > 0) {
+      for (const po of reconciled) {
+        if (!po.unmatchedIncomingItems?.length) continue;
+        if (!po.items.some((it: any) => it.matchType === "NONE")) continue;
+
+        const claimedUnmatchedIdx = new Set<number>();
+        let modified = false;
+
+        po.items = po.items.map((it: any) => {
+          if (it.matchType !== "NONE") return it;
+
+          for (let uIdx = 0; uIdx < po.unmatchedIncomingItems.length; uIdx++) {
+            if (claimedUnmatchedIdx.has(uIdx)) continue;
+            const u = po.unmatchedIncomingItems[uIdx];
+            const uKey = normalizeName(u.description || u.code || "");
+            const learned = unambiguousLearnedAliases.get(uKey);
+            if (!learned || learned.targetItemId !== it.itemId) continue;
+
+            claimedUnmatchedIdx.add(uIdx);
+            modified = true;
+
+            const masterPkgSize = it.packageSize;
+            const resolvedQty =
+              masterPkgSize &&
+              masterPkgSize > 1 &&
+              Math.abs(u.receivedQty * masterPkgSize - it.orderedQty) < 0.001
+                ? Math.round(u.receivedQty * masterPkgSize * 100) / 100
+                : u.receivedQty;
+
+            const receivedPackageQty =
+              masterPkgSize && masterPkgSize > 0
+                ? Math.round((resolvedQty / masterPkgSize) * 100) / 100
+                : null;
+            const completionPct =
+              it.orderedQty > 0
+                ? resolvedQty >= it.orderedQty
+                  ? 100
+                  : Math.min(99, Math.floor((resolvedQty / it.orderedQty) * 100))
+                : 0;
+            const status =
+              completionPct >= 100
+                ? ("COMPLETE" as const)
+                : completionPct > 0
+                ? ("PARTIAL" as const)
+                : ("PENDING" as const);
+
+            return {
+              ...it,
+              receivedQty: resolvedQty,
+              receivedPackageQty,
+              completionPct,
+              status,
+              suratJalans: u.suratJalans || [],
+              matchType: "QTY_MATCH" as const,
+              matchScore: 92,
+              incomingDescription: u.description,
+              incomingCode: u.code || null,
+            };
+          }
+          return it;
+        });
+
+        if (modified) {
+          const matchedDescriptions = new Set(
+            Array.from(claimedUnmatchedIdx).map(
+              (idx) => po.unmatchedIncomingItems[idx].description
+            )
+          );
+          po.unmatchedIncomingItems = po.unmatchedIncomingItems.filter(
+            (_: any, idx: number) => !claimedUnmatchedIdx.has(idx)
+          );
+          if (po.allIncomingItems) {
+            po.allIncomingItems = po.allIncomingItems.map((ai: any) =>
+              matchedDescriptions.has(ai.description) ? { ...ai, isMatched: true } : ai
+            );
+          }
+          const completedItems = po.items.filter((i: any) => i.status === "COMPLETE").length;
+          const totalItems = po.items.length;
+          po.completedItems = completedItems;
+          po.overallPct = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0;
+          po.reconcileStatus =
+            completedItems === totalItems
+              ? "CLOSED"
+              : completedItems > 0
+              ? "PARTIAL"
+              : "PENDING";
+          po.discrepancyCount =
+            po.unmatchedIncomingItems.length +
+            po.items.filter(
+              (i: any) =>
+                i.matchType === "FUZZY" ||
+                (i.status === "PENDING" && po.unmatchedIncomingItems.length > 0)
+            ).length;
+        }
+      }
+    }
+
+    const qtyAliasProposals = Array.from(unambiguousLearnedAliases.entries())
+      .map(([key, info]) => ({
+        key,
+        incomingCode: info.incomingCode,
+        incomingDescription: info.incomingDescription,
+        targetItemId: info.targetItemId,
+        targetItemCode: info.targetItemCode,
+        targetItemName: info.targetItemName,
+        poCount: info.poNumbers.length,
+        samplePoNumbers: info.poNumbers.slice(0, 5),
+      }))
+      .sort((a, b) => b.poCount - a.poCount);
+
     const pendingInputPOs = reconciled.filter((r) => !r.isAlreadyInputted).length;
     const alreadyInputtedPOs = reconciled.filter((r) => r.isAlreadyInputted).length;
     const discrepancyPendingCount = reconciled.filter((r) => !r.isAlreadyInputted && (r.discrepancyCount ?? 0) > 0).length;
@@ -589,26 +963,27 @@ export async function POST(req: NextRequest) {
       }
     >();
     for (const po of reconciled) {
-      const pendingPoItems = po.items
-        .filter((it) => it.status !== "COMPLETE")
-        .map((it) => ({
-          itemId: it.itemId,
-          code: it.code || "",
-          name: it.description,
+      const pendingPoItems: Array<{ itemId: string; code: string; name: string }> = po.items
+        .filter((it: any) => it.status !== "COMPLETE")
+        .map((it: any) => ({
+          itemId: String(it.itemId),
+          code: String(it.code || ""),
+          name: String(it.description || ""),
         }));
       for (const u of po.unmatchedIncomingItems || []) {
         const key = normalizeName(u.description || u.code || "");
         if (!key) continue;
         const entry = unmatchedSummaryMap.get(key) || {
           key,
-          code: u.code || "",
-          description: u.description,
-          poNumbers: [],
+          code: String(u.code || ""),
+          description: String(u.description || ""),
+          poNumbers: [] as string[],
           totalReceivedQty: 0,
-          suggestedPoItems: [],
+          suggestedPoItems: [] as Array<{ itemId: string; code: string; name: string }>,
         };
-        if (!entry.poNumbers.includes(po.poNumber)) {
-          entry.poNumbers.push(po.poNumber);
+        const poNum = String(po.poNumber);
+        if (!entry.poNumbers.includes(poNum)) {
+          entry.poNumbers.push(poNum);
         }
         entry.totalReceivedQty += Number(u.receivedQty || 0);
         for (const cand of pendingPoItems) {
@@ -633,7 +1008,8 @@ export async function POST(req: NextRequest) {
       partialPOs: reconciled.filter((r) => r.reconcileStatus === "PARTIAL").length,
       pendingPOs: reconciled.filter((r) => r.reconcileStatus === "PENDING").length,
       discrepancyPOs: reconciled.filter((r) => (r.discrepancyCount ?? 0) > 0).length,
-      fuzzyMatchedCount: reconciled.reduce((acc, po) => acc + po.items.filter((i) => i.matchType === "FUZZY").length, 0),
+      fuzzyMatchedCount: reconciled.reduce((acc, po) => acc + po.items.filter((i: any) => i.matchType === "FUZZY").length, 0),
+      qtyMatchedCount: reconciled.reduce((acc, po) => acc + po.items.filter((i: any) => i.matchType === "QTY_MATCH").length, 0),
       unmatchedIncomingCount: reconciled.reduce((acc, po) => acc + (po.unmatchedIncomingItems?.length || 0), 0),
       pendingInputPOs,
       alreadyInputtedPOs,
@@ -646,6 +1022,7 @@ export async function POST(req: NextRequest) {
       reconciled,
       notInDB,
       unmatchedIncomingSummary,
+      qtyAliasProposals,
     });
   } catch (err: any) {
     console.error("reconcile-po error:", err);

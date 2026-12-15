@@ -79,7 +79,7 @@ export default async function WarehouseHistoryPage({
           itemCode: "-",
           itemName: "-",
           packageQty: 0,
-          packageUnit: "Kemasan",
+          packageUnit: "Package",
           baseQty: 0,
           unit: "kg",
           purpose: o.purpose,
@@ -98,7 +98,7 @@ export default async function WarehouseHistoryPage({
       itemCode: dt.item?.code || "-",
       itemName: dt.item?.name || "-",
       packageQty: dt.packageQty,
-      packageUnit: dt.item?.packageUnit || "Kemasan",
+      packageUnit: dt.item?.packageUnit || "Package",
       baseQty: Number(dt.baseQty),
       unit: dt.item?.unit || "kg",
       purpose: o.purpose,
@@ -114,13 +114,13 @@ export default async function WarehouseHistoryPage({
     <div className="space-y-5">
       {/* Header Halaman */}
       <PageTitle
-        title="Riwayat Transaksi Gudang"
+        title="Warehouse Transaction History"
         subtitle={
           dbUser?.warehouse
-            ? `Arsip mutasi penerimaan & pengeluaran di ${dbUser.warehouse.name}`
-            : "Arsip lengkap mutasi penerimaan dan pengeluaran barang gudang"
+            ? `Receiving & outgoing movement archive at ${dbUser.warehouse.name}`
+            : "Complete archive of warehouse incoming and outgoing movements"
         }
-        breadcrumb={["Warehouse", "Riwayat Transaksi"]}
+        breadcrumb={["Warehouse", "Transaction History"]}
         action={
           <div className="flex items-center gap-2">
             <Link
@@ -128,14 +128,14 @@ export default async function WarehouseHistoryPage({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition shadow-xs"
             >
               <QrCode className="w-3.5 h-3.5" />
-              Scan Masuk
+              Scan Incoming
             </Link>
             <Link
               href="/warehouse/outgoing"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-semibold transition shadow-xs"
             >
               <PackageMinus className="w-3.5 h-3.5" />
-              Outgoing Baru
+              New Outgoing
             </Link>
           </div>
         }

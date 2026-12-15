@@ -16,7 +16,7 @@ export default async function OutgoingHistoryPage() {
   if (!warehouseId) {
     return (
       <div className="alert alert-warning">
-        Akun Anda tidak terhubung ke gudang manapun.
+        Your account is not assigned to any warehouse.
       </div>
     );
   }
@@ -38,16 +38,16 @@ export default async function OutgoingHistoryPage() {
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Riwayat Outgoing"
-        subtitle="Daftar pengeluaran material dari gudang"
-        breadcrumb={["Warehouse", "Outgoing Material", "Riwayat"]}
+        title="Outgoing History"
+        subtitle="List of material issues from the warehouse"
+        breadcrumb={["Warehouse", "Outgoing Material", "History"]}
         action={
           <Link
             href="/warehouse/outgoing"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer active:scale-95"
           >
             <PackageMinus className="h-4 w-4" />
-            <span>Outgoing Baru</span>
+            <span>New Outgoing</span>
           </Link>
         }
       />
@@ -56,19 +56,19 @@ export default async function OutgoingHistoryPage() {
         {outgoings.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-slate-400">
             <PackageMinus className="h-10 w-10 opacity-30" />
-            <p className="text-sm">Belum ada transaksi outgoing</p>
+            <p className="text-sm">No outgoing transactions yet</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="px-4 py-3 font-semibold text-slate-600">No. Transaksi</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Tanggal</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Tujuan Pemakaian</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Departemen</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Jumlah Item</th>
-                  <th className="px-4 py-3 font-semibold text-slate-600">Dicatat oleh</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Transaction No.</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Date</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Purpose</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Department</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Item Count</th>
+                  <th className="px-4 py-3 font-semibold text-slate-600">Recorded By</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>

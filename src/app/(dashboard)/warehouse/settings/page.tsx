@@ -27,15 +27,15 @@ export default async function WarehouseSettingsPage() {
     redirect("/login?msg=logout");
   }
 
-  const warehouseName = dbUser?.warehouse?.name || "Semua Gudang (Default)";
+  const warehouseName = dbUser?.warehouse?.name || "All Warehouses (Default)";
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-6">
       {/* Judul Halaman */}
       <PageTitle
-        title="Pengaturan & Menu Tambahan"
-        subtitle="Akses modul manual, riwayat transaksi, dan profil petugas gudang"
-        breadcrumb={["Warehouse", "Setting"]}
+        title="Settings & Additional Menu"
+        subtitle="Access manual modules, transaction history, and warehouse staff profile"
+        breadcrumb={["Warehouse", "Settings"]}
       />
 
       {/* Profil Petugas & Lokasi Gudang Card */}
@@ -46,7 +46,7 @@ export default async function WarehouseSettingsPage() {
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="font-bold text-base truncate">{user.name}</h2>
-            <p className="text-xs text-slate-300 font-mono mt-0.5">@{user.username} · Role Warehouse</p>
+            <p className="text-xs text-slate-300 font-mono mt-0.5">@{user.username} · Warehouse Role</p>
             <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-medium text-slate-200">
               <Warehouse className="w-3.5 h-3.5 text-blue-400 shrink-0" />
               <span className="truncate">{warehouseName}</span>
@@ -60,7 +60,7 @@ export default async function WarehouseSettingsPage() {
         <div className="flex items-center gap-2 px-1">
           <Sliders className="w-4 h-4 text-slate-500" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Modul Operasional Gudang
+            Warehouse Operations Modules
           </h3>
         </div>
 
@@ -81,11 +81,11 @@ export default async function WarehouseSettingsPage() {
                       Manual Receiving
                     </h4>
                     <span className="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700">
-                      Form Input
+                      Input Form
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Penerimaan barang manual tanpa pemindaian QR Code Surat Jalan.
+                    Manual goods receiving without scanning a Delivery Note QR code.
                   </p>
                 </div>
               </div>
@@ -106,14 +106,14 @@ export default async function WarehouseSettingsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="font-bold text-sm text-slate-800 group-hover:text-emerald-600 transition-colors">
-                      Riwayat Transaksi
+                      Transaction History
                     </h4>
                     <span className="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">
-                      Log Aktivitas
+                      Activity Log
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Histori lengkap barang masuk (Incoming) dan pengeluaran barang (Outgoing).
+                    Complete history of incoming goods (Incoming) and stock issues (Outgoing).
                   </p>
                 </div>
               </div>
@@ -128,7 +128,7 @@ export default async function WarehouseSettingsPage() {
         <div className="flex items-center gap-2 px-1">
           <HelpCircle className="w-4 h-4 text-slate-500" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Informasi Aplikasi Mobile
+            Mobile App Information
           </h3>
         </div>
 
@@ -136,15 +136,15 @@ export default async function WarehouseSettingsPage() {
           <div className="flex items-start gap-3">
             <Smartphone className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />
             <div className="text-xs text-slate-600 leading-relaxed">
-              <strong className="text-slate-800 block mb-0.5 font-semibold">Tampilan Dioptimalkan untuk Mobile (Smartphone)</strong>
-              Navigasi bawah telah disesuaikan menjadi 5 menu utama yang ringkas dan nyaman dioperasikan satu tangan.
+              <strong className="text-slate-800 block mb-0.5 font-semibold">Optimized for Mobile (Smartphone)</strong>
+              Bottom navigation is streamlined into 5 core menus for comfortable one-handed operation.
             </div>
           </div>
           <div className="flex items-start gap-3 pt-2 border-t border-slate-100">
             <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
             <div className="text-xs text-slate-600 leading-relaxed">
-              <strong className="text-slate-800 block mb-0.5 font-semibold">Sistem PRMS Sakae Riken Indonesia</strong>
-              Versi sistem mendukung kamera smartphone untuk pemindaian QR Surat Jalan dan QR Item.
+              <strong className="text-slate-800 block mb-0.5 font-semibold">VELTO System — Sakae Riken Indonesia</strong>
+              This version supports smartphone cameras for scanning Delivery Note and Item QR codes.
             </div>
           </div>
         </Card>
@@ -158,7 +158,7 @@ export default async function WarehouseSettingsPage() {
             className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
-            <span>Keluar dari Akun Warehouse</span>
+            <span>Sign Out of Warehouse Account</span>
           </button>
         </form>
       </div>

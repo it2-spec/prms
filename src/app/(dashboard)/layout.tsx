@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser, destroySession } from "@/lib/auth";
 import DashboardShell from "@/components/DashboardShell";
@@ -18,21 +19,21 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/purchasing/purchase-orders", label: "Purchase Orders", icon: "stroke-file" },
     { href: "/purchasing/deliveries", label: "Deliveries", icon: "stroke-progress-delivery" },
     { href: "/purchasing/receivings", label: "Receivings", icon: "stroke-package" },
-    { href: "/purchasing/stock", label: "Stok Material", icon: "stroke-table" },
+    { href: "/purchasing/stock", label: "Material Stock", icon: "stroke-table" },
     { href: "/purchasing/outgoing", label: "Outgoing Material", icon: "stroke-delivered" },
-    { href: "/purchasing/items", label: "Master Item", icon: "stroke-table" },
-    { href: "/purchasing/suppliers", label: "Master Supplier", icon: "stroke-user" },
-    { href: "/purchasing/warehouses", label: "Master Warehouse", icon: "stroke-widget" },
-    { href: "/purchasing/reports", label: "Laporan", icon: "stroke-reports" },
+    { href: "/purchasing/items", label: "Master Items", icon: "stroke-table" },
+    { href: "/purchasing/suppliers", label: "Master Suppliers", icon: "stroke-user" },
+    { href: "/purchasing/warehouses", label: "Master Warehouses", icon: "stroke-widget" },
+    { href: "/purchasing/reports", label: "Reports", icon: "stroke-reports" },
     { href: "/purchasing/audit", label: "Audit Log", icon: "stroke-activity" },
     { href: "/purchasing/users", label: "Account Management", icon: "stroke-user" },
-    { href: "/purchasing/devices", label: "Perangkat Terdaftar", icon: "stroke-device" },
+    { href: "/purchasing/devices", label: "Registered Devices", icon: "stroke-device" },
   ],
   ADMIN_PRODUKSI: [
     { href: "/department", label: "Dashboard", icon: "stroke-home" },
     { href: "/purchasing/purchase-requests", label: "Purchase Requests (PR)", icon: "stroke-file" },
     { href: "/purchasing/receivings", label: "Receivings", icon: "stroke-package" },
-    { href: "/purchasing/stock", label: "Stok Material Produksi", icon: "stroke-package" },
+    { href: "/purchasing/stock", label: "Production Material Stock", icon: "stroke-package" },
   ],
   ADMIN_INDIRECT: [
     { href: "/department", label: "Dashboard", icon: "stroke-home" },
@@ -41,26 +42,25 @@ const NAV: Record<string, NavItem[]> = {
   ],
   DEPT_APPROVER: [
     { href: "/department", label: "Dashboard", icon: "stroke-home" },
-    { href: "/purchasing/purchase-requests", label: "Approval Request (PR)", icon: "stroke-file" },
-    { href: "/purchasing/receivings", label: "Receivings", icon: "stroke-package" },
+    { href: "/purchasing/purchase-requests", label: "PR Approvals", icon: "stroke-file" },
   ],
   WAREHOUSE: [
     { href: "/warehouse", label: "Dashboard", icon: "stroke-home" },
     { href: "/warehouse/scan", label: "Scan Incoming", icon: "stroke-search" },
     { href: "/purchasing/receivings", label: "Receivings", icon: "stroke-package" },
     { href: "/warehouse/outgoing", label: "Scan Outgoing", icon: "stroke-progress-delivery" },
-    { href: "/warehouse/stock", label: "Stok Material", icon: "stroke-package" },
-    { href: "/warehouse/settings", label: "Setting", icon: "stroke-widget" },
+    { href: "/warehouse/stock", label: "Material Stock", icon: "stroke-package" },
+    { href: "/warehouse/settings", label: "Settings", icon: "stroke-widget" },
   ],
   SUPPLIER: [
     { href: "/supplier", label: "Dashboard", icon: "stroke-home" },
     { href: "/supplier/purchase-orders", label: "Purchase Orders", icon: "stroke-file" },
-    { href: "/supplier/deliveries", label: "Delivery", icon: "stroke-progress-delivery" },
+    { href: "/supplier/deliveries", label: "Deliveries", icon: "stroke-progress-delivery" },
   ],
 };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user } = await getSessionUser();
+  const { user, dbUser } = await getSessionUser();
   if (!user) redirect("/login?msg=session_expired");
 
   const role = user.role as keyof typeof NAV;
@@ -81,9 +81,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       : role === "SUPPLIER"
       ? "Supplier"
       : role === "ADMIN_PRODUKSI"
-      ? "Admin Produksi"
+      ? "Production Admin"
       : role === "ADMIN_INDIRECT"
-      ? "Admin Indirect"
+      ? "Indirect Admin"
       : role === "DEPT_APPROVER"
       ? "Dept Approver (SPV/Manager)"
       : user.approvalLevel === 2
@@ -107,7 +107,39 @@ export default async function DashboardLayout({ children }: { children: React.Re
       logoutAction={logout}
     >
       {children}
-      {role === "WAREHOUSE" && <BottomNavigation items={items} />}
+      {role === "WAREHOUSE" && (
+        <Suspense fallback={null}>
+          <BottomNavigation items={items} />
+        </Suspense>
+      )}
+      {role === "DEPT_APPROVER" && (
+        <Suspense fallback={null}>
+          <BottomNavigation
+            className="md:hidden"
+            hideOnDetailPr={true}
+            items={[
+              { href: "/department", label: "Home", icon: "stroke-home" },
+              { href: "/purchasing/purchase-requests", label: "Approval", icon: "stroke-approval" },
+              {
+                href: "/purchasing/purchase-requests?tab=history",
+                label: "History",
+                icon: "stroke-delivered",
+              },
+              { href: "#profile", label: "Profile", icon: "stroke-user" },
+            ]}
+            profileSheet={{
+              name: dbUser?.name ?? user.name ?? "",
+              username: user.username,
+              roleLabel,
+              departments:
+                dbUser?.departments && dbUser.departments.length > 0
+                  ? dbUser.departments
+                  : user.departments ?? [],
+              logoutAction: logout,
+            }}
+          />
+        </Suspense>
+      )}
     </DashboardShell>
   );
 }

@@ -30,9 +30,9 @@ export default async function ReportsPage() {
   return (
     <div className="space-y-4">
       <PageTitle
-        title="Laporan"
-        subtitle="Ekspor laporan dalam format Excel atau CSV"
-        breadcrumb={["Laporan"]}
+        title="Reports"
+        subtitle="Export reports in Excel or CSV format"
+        breadcrumb={["Reports"]}
         action={
           <div className="flex gap-2">
             <a href="/api/export/po?format=excel" className="btn btn-success">
@@ -64,7 +64,7 @@ export default async function ReportsPage() {
         <Card className="overflow-hidden">
           <div className="border-b border-slate-100 px-5 py-4">
             <h3 className="text-sm font-semibold text-slate-800">Deliveries</h3>
-            <p className="text-xs text-slate-500">{deliveries.length} delivery</p>
+            <p className="text-xs text-slate-500">{deliveries.length} deliveries</p>
           </div>
           <div className="max-h-72 overflow-y-auto">
             {deliveries.map((d) => (
@@ -79,7 +79,7 @@ export default async function ReportsPage() {
         <Card className="overflow-hidden">
           <div className="border-b border-slate-100 px-5 py-4">
             <h3 className="text-sm font-semibold text-slate-800">Receivings</h3>
-            <p className="text-xs text-slate-500">{receivings.length} receiving</p>
+            <p className="text-xs text-slate-500">{receivings.length} receivings</p>
           </div>
           <div className="max-h-72 overflow-y-auto">
             {receivings.map((r) => (
@@ -94,8 +94,8 @@ export default async function ReportsPage() {
 
       <Card>
         <div className="border-b border-slate-100 px-5 py-4">
-          <h3 className="text-sm font-semibold text-slate-800">Outstanding PO</h3>
-          <p className="text-xs text-slate-500">{outstanding.length} PO belum selesai</p>
+          <h3 className="text-sm font-semibold text-slate-800">Outstanding POs</h3>
+          <p className="text-xs text-slate-500">{outstanding.length} open POs</p>
         </div>
         <div className="divide-y divide-slate-100">
           {outstanding.map((p) => {

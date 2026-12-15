@@ -12,7 +12,6 @@ export async function GET(request: Request) {
     "WAREHOUSE",
     "ADMIN_PRODUKSI",
     "ADMIN_INDIRECT",
-    "DEPT_APPROVER",
   ];
   if (!session || !allowedRoles.includes(session.role)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

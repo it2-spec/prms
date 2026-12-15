@@ -109,12 +109,12 @@ export default function SignatureModal({
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setError("Format file harus berupa gambar (PNG, JPG, JPEG)");
+      setError("File format must be an image (PNG, JPG, JPEG)");
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      setError("Ukuran file maksimal 2MB");
+      setError("Maximum file size is 2MB");
       return;
     }
 
@@ -140,7 +140,7 @@ export default function SignatureModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Gagal menyimpan tanda tangan");
+        throw new Error(data.error || "Failed to save signature");
       }
       onSaved(preview);
       onClose();
@@ -164,7 +164,7 @@ export default function SignatureModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal menghapus tanda tangan");
+      if (!res.ok) throw new Error(data.error || "Failed to delete signature");
       setPreview(null);
       onSaved(null);
       onClose();
@@ -181,7 +181,7 @@ export default function SignatureModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50">
           <div>
-            <h3 className="text-base font-bold text-slate-800">Tanda Tangan Digital</h3>
+            <h3 className="text-base font-bold text-slate-800">Digital Signature</h3>
             <p className="text-xs text-slate-500 mt-0.5">User: <span className="font-semibold text-slate-700">{userName}</span></p>
           </div>
           <button
@@ -212,7 +212,7 @@ export default function SignatureModal({
               }`}
             >
               <Upload className="w-4 h-4" />
-              Upload File Scan
+              Upload Scan File
             </button>
             <button
               type="button"
@@ -224,7 +224,7 @@ export default function SignatureModal({
               }`}
             >
               <Edit3 className="w-4 h-4" />
-              Tulis Langsung (Canvas)
+              Draw Signature (Canvas)
             </button>
           </div>
 
@@ -234,8 +234,8 @@ export default function SignatureModal({
               <label className="flex flex-col items-center justify-center w-full h-44 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400 transition">
                 <div className="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
                   <ImageIcon className="w-8 h-8 text-slate-400 mb-2" />
-                  <p className="text-xs text-slate-700 font-medium">Klik untuk memilih file scan tanda tangan</p>
-                  <p className="text-[11px] text-slate-400 mt-1">Format PNG transparan atau JPG (maksimal 2MB)</p>
+                  <p className="text-xs text-slate-700 font-medium">Click to select signature scan file</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Transparent PNG or JPG format (max 2MB)</p>
                 </div>
                 <input
                   type="file"
@@ -266,7 +266,7 @@ export default function SignatureModal({
                 />
                 {!hasDrawn && (
                   <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-slate-300 text-xs italic">
-                    Goreskan tanda tangan Anda di sini menggunakan mouse atau touch
+                    Draw your signature here using mouse or touch
                   </div>
                 )}
               </div>
@@ -277,7 +277,7 @@ export default function SignatureModal({
                   className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-red-600 transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Hapus Coretan
+                  Clear Canvas
                 </button>
               </div>
             </div>
@@ -287,7 +287,7 @@ export default function SignatureModal({
           {preview && (
             <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-600">Preview Tanda Tangan:</span>
+                <span className="text-xs font-semibold text-slate-600">Signature Preview:</span>
                 <button
                   type="button"
                   onClick={() => setPreview(null)}
@@ -300,7 +300,7 @@ export default function SignatureModal({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={preview}
-                  alt="Preview Tanda Tangan"
+                  alt="Signature Preview"
                   className="max-h-full max-w-full object-contain filter contrast-125"
                 />
               </div>
@@ -318,13 +318,13 @@ export default function SignatureModal({
               disabled={saving}
               className="text-xs"
             >
-              Hapus TTD
+              Delete Signature
             </Button>
           ) : <div />}
 
           <div className="flex items-center gap-2">
             <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
-              Batal
+              Cancel
             </Button>
             <Button
               type="button"
@@ -336,12 +336,12 @@ export default function SignatureModal({
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Menyimpan...
+                  Saving...
                 </>
               ) : (
                 <>
                   <Check className="w-4 h-4" />
-                  Simpan Tanda Tangan
+                  Save Signature
                 </>
               )}
             </Button>

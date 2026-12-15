@@ -10,5 +10,9 @@ export default async function Home() {
 }
 
 function roleHome(role: string) {
-  return role === "PURCHASING" ? "/purchasing" : role === "WAREHOUSE" ? "/warehouse" : "/supplier";
+  if (role === "PURCHASING") return "/purchasing";
+  if (role === "WAREHOUSE") return "/warehouse";
+  if (role === "DEPT_APPROVER") return "/department";
+  if (role === "ADMIN_PRODUKSI" || role === "ADMIN_INDIRECT") return "/department";
+  return "/supplier";
 }

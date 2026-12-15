@@ -20,13 +20,13 @@ export default function ScanPageClient() {
     <div className="space-y-4">
       <PageTitle
         title="Scan QR Code"
-        subtitle="Scan QR pada barang / surat jalan untuk mulai receiving (FR-05)"
+        subtitle="Scan the QR code on goods or delivery note to start receiving (FR-05)"
         breadcrumb={["Scan QR"]}
       />
 
       {loading && (
         <div className="alert alert-primary py-2 text-sm" role="alert">
-          Memuat data delivery...
+          Loading delivery data...
         </div>
       )}
       {error && (

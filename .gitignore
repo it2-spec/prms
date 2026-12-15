@@ -47,6 +47,7 @@ next-env.d.ts
 /certificates/
 /PO/
 /template/
+/storage/
 
 # database backups
 backups/*.sql

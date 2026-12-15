@@ -148,12 +148,12 @@ export default function MaterialStockView({
       } else {
         const errJson = await res.json().catch(() => null);
         setErrorMessage(
-          errJson?.error || `Gagal memuat data stok (Status ${res.status}: ${res.statusText})`
+          errJson?.error || `Failed to load stock data (Status ${res.status}: ${res.statusText})`
         );
       }
     } catch (err: any) {
-      console.error("Gagal mengambil data stok material:", err);
-      setErrorMessage(err?.message || "Terjadi kesalahan jaringan saat memuat data stok.");
+      console.error("Failed to fetch material stock data:", err);
+      setErrorMessage(err?.message || "Network error occurred while loading stock data.");
     } finally {
       setLoading(false);
     }
@@ -208,19 +208,19 @@ export default function MaterialStockView({
     <div className="space-y-5">
       {/* Page Title & Action */}
       <PageTitle
-        title="Stok Material Gudang"
-        subtitle={`Kartu mutasi harian masuk & keluar (IN / OUT) serta saldo ${isBase ? "satuan dasar (kg/ltr)" : "kemasan"} per ${formatMonthTitle(selectedMonth)}`}
+        title="Warehouse Material Stock"
+        subtitle={`Daily incoming & outgoing movement card (IN / OUT) and ${isBase ? "base unit (kg/ltr)" : "package"} balance for ${formatMonthTitle(selectedMonth)}`}
         action={
           <div className="flex items-center gap-2.5">
             {/* Tombol Cepat Switch Satuan di Header Action */}
             <button
               onClick={() => setUnitMode((prev) => (prev === "package" ? "base" : "package"))}
               className="inline-flex items-center gap-2 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-sm font-semibold transition shadow-xs cursor-pointer"
-              title={`Beralih ke tampilan ${isBase ? "Satuan Kemasan" : "Satuan Dasar"}`}
+              title={`Switch to ${isBase ? "Package Unit" : "Base Unit"} view`}
             >
               <ArrowRightLeft className="w-4 h-4 text-blue-600" />
               <span>
-                Ubah ke: <strong className="text-blue-700">{isBase ? "Qty Kemasan" : "Qty Satuan"}</strong>
+                Switch to: <strong className="text-blue-700">{isBase ? "Package Qty" : "Base Unit Qty"}</strong>
               </span>
             </button>
 
@@ -229,10 +229,10 @@ export default function MaterialStockView({
               <button
                 onClick={() => setShowInitialStockModal(true)}
                 className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition shadow-sm cursor-pointer"
-                title="Buka form atur saldo awal / stock opname gudang"
+                title="Open initial stock / warehouse stock opname form"
               >
                 <Package className="w-4 h-4" />
-                <span>Atur Saldo Awal</span>
+                <span>Set Beginning Stock</span>
               </button>
             )}
 
@@ -254,14 +254,14 @@ export default function MaterialStockView({
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-blue-600" />
-              <span>Periode Bulan</span>
+              <span>Month Period</span>
             </label>
             <div className="flex items-center bg-slate-50 border border-slate-300 rounded-lg p-1 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition">
               <button
                 type="button"
                 onClick={() => changeMonth(-1)}
                 className="p-1.5 hover:bg-white text-slate-600 rounded-md transition shadow-2xs cursor-pointer"
-                title="Bulan Sebelumnya"
+                title="Previous Month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -277,7 +277,7 @@ export default function MaterialStockView({
                 type="button"
                 onClick={() => changeMonth(1)}
                 className="p-1.5 hover:bg-white text-slate-600 rounded-md transition shadow-2xs cursor-pointer"
-                title="Bulan Berikutnya"
+                title="Next Month"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -288,7 +288,7 @@ export default function MaterialStockView({
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <WarehouseIcon className="w-3.5 h-3.5 text-blue-600" />
-              <span>Lokasi Gudang</span>
+              <span>Warehouse Location</span>
             </label>
             <div className="relative">
               <select
@@ -296,7 +296,7 @@ export default function MaterialStockView({
                 onChange={(e) => setSelectedWarehouse(e.target.value)}
                 className="w-full pl-3 pr-8 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer appearance-none"
               >
-                <option value="all">🏢 Semua Gudang</option>
+                <option value="all">🏢 All Warehouses</option>
                 {warehouses.map((w) => (
                   <option key={w.id} value={w.id}>
                     📍 {w.name} ({w.code})
@@ -313,7 +313,7 @@ export default function MaterialStockView({
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <Scale className="w-3.5 h-3.5 text-blue-600" />
-              <span>Satuan Tampilan</span>
+              <span>Display Unit</span>
             </label>
             <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
               <button
@@ -324,10 +324,10 @@ export default function MaterialStockView({
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
-                title="Tampilkan kuantitas dalam Satuan Kemasan (Pail, Can, Drum)"
+                title="Display quantities in Package Unit (Pail, Can, Drum)"
               >
                 <Box className="w-3.5 h-3.5" />
-                <span>Kemasan</span>
+                <span>Package</span>
               </button>
               <button
                 type="button"
@@ -337,10 +337,10 @@ export default function MaterialStockView({
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
-                title="Tampilkan kuantitas dalam Satuan Dasar (kg, ltr, pcs)"
+                title="Display quantities in Base Unit (kg, ltr, pcs)"
               >
                 <Scale className="w-3.5 h-3.5" />
-                <span>Satuan Dasar</span>
+                <span>Base Unit</span>
               </button>
             </div>
           </div>
@@ -349,12 +349,12 @@ export default function MaterialStockView({
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <Search className="w-3.5 h-3.5 text-blue-600" />
-              <span>Cari Material</span>
+              <span>Search Material</span>
             </label>
             <div className="relative">
               <input
                 type="text"
-                placeholder="Ketik kode / nama item..."
+                placeholder="Type item code or name..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-slate-50 placeholder-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
@@ -376,7 +376,7 @@ export default function MaterialStockView({
               <div className="text-xl font-bold text-slate-800">
                 {stockData?.summary.totalItems ?? 0}
               </div>
-              <div className="text-xs text-slate-500">Jenis Material</div>
+              <div className="text-xs text-slate-500">Material Types</div>
             </div>
           </div>
         </Card>
@@ -393,7 +393,7 @@ export default function MaterialStockView({
                   : (stockData?.summary.totalInitialStockPkgQty ?? 0).toLocaleString("id-ID")}
               </div>
               <div className="text-xs text-slate-500">
-                Stok Awal ({isBase ? "Satuan Dasar" : "Kemasan"})
+                Beginning Stock ({isBase ? "Base Unit" : "Package"})
               </div>
             </div>
           </div>
@@ -411,7 +411,7 @@ export default function MaterialStockView({
                   : (stockData?.summary.totalInPkgQty ?? 0).toLocaleString("id-ID")}
               </div>
               <div className="text-xs text-slate-500">
-                Masuk ({stockData?.summary.totalReceivings ?? 0} Rcv)
+                Incoming ({stockData?.summary.totalReceivings ?? 0} Rcv)
               </div>
             </div>
           </div>
@@ -429,7 +429,7 @@ export default function MaterialStockView({
                   : (stockData?.summary.totalOutPkgQty ?? 0).toLocaleString("id-ID")}
               </div>
               <div className="text-xs text-slate-500">
-                Keluar ({stockData?.summary.totalOutgoings ?? 0} Out)
+                Outgoing ({stockData?.summary.totalOutgoings ?? 0} Out)
               </div>
             </div>
           </div>
@@ -447,7 +447,7 @@ export default function MaterialStockView({
                   : (stockData?.summary.totalBalancePkgQty ?? 0).toLocaleString("id-ID")}
               </div>
               <div className="text-xs text-slate-500">
-                Stok Akhir ({isBase ? "Satuan Dasar" : "Kemasan"})
+                Ending Stock ({isBase ? "Base Unit" : "Package"})
               </div>
             </div>
           </div>
@@ -460,24 +460,24 @@ export default function MaterialStockView({
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-50 border-b border-slate-200 text-xs">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-700 uppercase tracking-wider">
-              Kartu Matriks Mutasi Material - {formatMonthTitle(selectedMonth)}
+              Material Movement Matrix Card - {formatMonthTitle(selectedMonth)}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-mono font-medium">
-              {filteredItems.length} Item
+              {filteredItems.length} Items
             </span>
             <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium text-[11px]">
-              Tampilan: <b>{isBase ? "Qty Satuan Dasar (kg/ltr/pcs)" : "Qty Kemasan (Pail/Can/Drum)"}</b>
+              View: <b>{isBase ? "Base Unit Qty (kg/ltr/pcs)" : "Package Qty (Pail/Can/Drum)"}</b>
             </span>
           </div>
 
           <div className="flex items-center gap-4 text-slate-500 text-[11px]">
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-2.5 h-2.5 rounded bg-emerald-500"></span>
-              <span>Baris <b>IN</b>: Masuk</span>
+              <span>Row <b>IN</b>: Incoming</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-2.5 h-2.5 rounded bg-orange-500"></span>
-              <span>Baris <b>OUT</b>: Keluar</span>
+              <span>Row <b>OUT</b>: Outgoing</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-2.5 h-2.5 rounded bg-red-400"></span>
@@ -489,14 +489,14 @@ export default function MaterialStockView({
         {loading ? (
           <div className="py-20 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
             <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-            <span className="text-sm font-medium">Memuat data mutasi stok material...</span>
+            <span className="text-sm font-medium">Loading material stock movement data...</span>
           </div>
         ) : errorMessage ? (
           <div className="py-16 text-center text-red-500 flex flex-col items-center justify-center gap-3">
             <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <div className="text-sm font-semibold text-slate-800">Gagal Memuat Data Stok</div>
+            <div className="text-sm font-semibold text-slate-800">Failed to Load Stock Data</div>
             <div className="text-xs text-red-600 max-w-md font-mono bg-red-50 p-2.5 rounded border border-red-200">
               {errorMessage}
             </div>
@@ -505,7 +505,7 @@ export default function MaterialStockView({
               className="mt-2 inline-flex items-center gap-2 px-4 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Coba Muat Ulang
+              Retry
             </button>
           </div>
         ) : filteredItems.length === 0 ? (
@@ -513,13 +513,13 @@ export default function MaterialStockView({
             <Box className="w-10 h-10 stroke-1 text-slate-300" />
             <div className="text-sm font-medium text-slate-600">
               {searchTerm
-                ? `Tidak ditemukan item yang cocok dengan "${searchTerm}"`
-                : `Tidak ada aktivitas mutasi material pada ${formatMonthTitle(selectedMonth)}`}
+                ? `No items found matching "${searchTerm}"`
+                : `No material movement activity in ${formatMonthTitle(selectedMonth)}`}
             </div>
             <div className="text-xs text-slate-400 max-w-sm">
               {searchTerm
-                ? "Coba gunakan kata kunci pencarian yang lain."
-                : "Silakan pilih bulan lain atau ubah filter lokasi gudang."}
+                ? "Try using different search keywords."
+                : "Please select another month or change the warehouse location filter."}
             </div>
           </div>
         ) : (
@@ -534,29 +534,29 @@ export default function MaterialStockView({
 
                   {/* Sticky Item */}
                   <th className="sticky left-10 z-20 bg-slate-100 px-3 py-2.5 font-bold border-r border-slate-200 min-w-[220px] max-w-[260px] shadow-[3px_0_5px_-2px_rgba(0,0,0,0.08)]">
-                    Item Material
+                    Material Item
                   </th>
 
                   {/* Stok Awal */}
                   <th
                     className="px-2.5 py-2.5 text-center font-bold border-r border-slate-200 min-w-[80px] bg-slate-100"
-                    title={`Stok awal bulan dalam ${isBase ? "satuan dasar" : "satuan kemasan"}`}
+                    title={`Beginning stock for the month in ${isBase ? "base unit" : "package unit"}`}
                   >
-                    Stok Awal
+                    Beginning
                   </th>
 
                   {/* Mutasi IN/OUT */}
                   <th className="px-1.5 py-2.5 text-center font-bold border-r border-slate-200 w-12 min-w-[48px] bg-slate-100">
-                    Tipe
+                    Type
                   </th>
 
                   {/* Kolom Tanggal 1..31 */}
                   {daysArray.map((day) => {
                     const [y, m] = selectedMonth.split("-").map(Number);
                     const dayDate = new Date(y, m - 1, day);
-                    const dayOfWeek = dayDate.getDay(); // 0 = Minggu, 6 = Sabtu
+                    const dayOfWeek = dayDate.getDay(); // 0 = Sunday, 6 = Saturday
                     const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-                    const dayName = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][dayOfWeek];
+                    const dayName = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dayOfWeek];
                     const isToday = isCurrentMonthNow && day === todayDateNumber;
 
                     return (
@@ -585,15 +585,15 @@ export default function MaterialStockView({
 
                   {/* Total Mutasi Bulan Ini */}
                   <th className="px-3 py-2.5 text-center font-bold text-slate-700 border-r border-slate-200 min-w-[80px] bg-slate-100">
-                    Total Mutasi
+                    Monthly Total
                   </th>
 
                   {/* Stok Akhir / Aktual */}
                   <th
                     className="sticky right-0 z-20 bg-teal-50 px-3 py-2.5 text-center font-bold text-teal-800 border-l border-teal-200 min-w-[85px] shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.06)]"
-                    title="Stok Aktual = Stok Awal + Total Masuk - Total Keluar"
+                    title="Ending Stock = Beginning Stock + Total In - Total Out"
                   >
-                    Stok Akhir
+                    Ending Stock
                   </th>
                 </tr>
               </thead>
@@ -676,7 +676,7 @@ export default function MaterialStockView({
                               {inVal ? (
                                 <div
                                   className="inline-flex items-center justify-center w-full py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-600 hover:text-white transition-colors cursor-pointer shadow-xs"
-                                  title={`IN Tanggal ${day}: ${inPkg} ${item.packageUnit} (${inBaseVal} ${item.unit})\n${inDetails
+                                  title={`IN Day ${day}: ${inPkg} ${item.packageUnit} (${inBaseVal} ${item.unit})\n${inDetails
                                     .map(
                                       (d) =>
                                         `• ${d.receivingNumber} (+${d.packageQty} ${item.packageUnit} / ${d.baseQty} ${item.unit}) - ${d.supplierName}`
@@ -746,7 +746,7 @@ export default function MaterialStockView({
                               {outVal ? (
                                 <div
                                   className="inline-flex items-center justify-center w-full py-0.5 rounded bg-orange-100 text-orange-800 font-bold hover:bg-orange-600 hover:text-white transition-colors cursor-pointer shadow-xs"
-                                  title={`OUT Tanggal ${day}: ${outPkg} ${item.packageUnit} (${outBaseVal} ${item.unit})\n${outDetails
+                                  title={`OUT Day ${day}: ${outPkg} ${item.packageUnit} (${outBaseVal} ${item.unit})\n${outDetails
                                     .map(
                                       (d) =>
                                         `• ${d.outgoingNumber} (-${d.packageQty} ${item.packageUnit} / ${d.baseQty} ${item.unit}) ${d.department ? `[${d.department}]` : ""} ${d.purpose ? `: ${d.purpose}` : ""}`
@@ -779,7 +779,7 @@ export default function MaterialStockView({
                 {/* Footer Baris 1: Grand Total IN */}
                 <tr>
                   <td colSpan={3} className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-right font-bold text-slate-700 border-r border-slate-200">
-                    Grand Total Masuk (IN)
+                    Grand Total Incoming (IN)
                   </td>
                   <td className="px-1 py-1 text-center border-r border-slate-200 bg-emerald-50/60">
                     <span className="px-1 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[9px]">IN</span>
@@ -822,7 +822,7 @@ export default function MaterialStockView({
                 {/* Footer Baris 2: Grand Total OUT */}
                 <tr>
                   <td colSpan={3} className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-right font-bold text-slate-700 border-r border-slate-200">
-                    Grand Total Keluar (OUT)
+                    Grand Total Outgoing (OUT)
                   </td>
                   <td className="px-1 py-1 text-center border-r border-slate-200 bg-orange-50/60">
                     <span className="px-1 py-0.5 rounded bg-orange-100 text-orange-700 font-bold text-[9px]">OUT</span>

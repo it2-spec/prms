@@ -9,7 +9,7 @@ const DELIVERY_STATUS_LABEL: Record<string, string> = {
   CREATED: "Created",
   SENT: "Sent",
   ARRIVED: "Arrived",
-  CANCELLED: "Dibatalkan",
+  CANCELLED: "Cancelled",
 };
 
 function formatDateOnly(d: Date | string | null | undefined): string {
@@ -64,7 +64,7 @@ export default function PurchasingDeliveriesTableClient({
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Cari No. Delivery, PO, Supplier, Surat Jalan, atau Nama Item (cth: T-2609)..."
+              placeholder="Search Delivery No., PO, Supplier, Delivery Note, or Item Name (e.g. T-2609)..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-md border border-slate-200 pl-9 pr-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
@@ -77,11 +77,11 @@ export default function PurchasingDeliveriesTableClient({
               onChange={(e) => setStatusFilter(e.target.value)}
               className="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-blue-500 focus:outline-none"
             >
-              <option value="ALL">Semua Status</option>
+              <option value="ALL">All Statuses</option>
               <option value="CREATED">Created</option>
               <option value="SENT">Sent</option>
               <option value="ARRIVED">Arrived</option>
-              <option value="CANCELLED">Dibatalkan</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
           </div>
         </div>
@@ -96,9 +96,9 @@ export default function PurchasingDeliveriesTableClient({
                 <th className="px-5 py-3 font-medium">Delivery</th>
                 <th className="px-5 py-3 font-medium">PO</th>
                 <th className="px-5 py-3 font-medium">Supplier</th>
-                <th className="px-5 py-3 font-medium">Surat Jalan</th>
-                <th className="px-5 py-3 font-medium">Tanggal Kirim</th>
-                <th className="px-5 py-3 font-medium">Item Pengiriman</th>
+                <th className="px-5 py-3 font-medium">Delivery Note</th>
+                <th className="px-5 py-3 font-medium">Ship Date</th>
+                <th className="px-5 py-3 font-medium">Delivery Items</th>
                 <th className="px-5 py-3 font-medium">Receiving</th>
                 <th className="px-5 py-3 font-medium">Status</th>
               </tr>
@@ -130,7 +130,7 @@ export default function PurchasingDeliveriesTableClient({
                           {d.items[0].qty.toLocaleString("id-ID")} {d.items[0].unit || "kg"}
                           {d.items.length > 1 && (
                             <span className="ml-1 text-blue-600 font-medium">
-                              (+{d.items.length - 1} item lagi)
+                              (+{d.items.length - 1} more items)
                             </span>
                           )}
                         </div>
@@ -159,8 +159,8 @@ export default function PurchasingDeliveriesTableClient({
           <EmptyState
             message={
               search || statusFilter !== "ALL"
-                ? "Tidak ada delivery yang cocok dengan kriteria pencarian/filter."
-                : "Belum ada delivery."
+                ? "No deliveries match your search or filter criteria."
+                : "No deliveries yet."
             }
           />
         )}

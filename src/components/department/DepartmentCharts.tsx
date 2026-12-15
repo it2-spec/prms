@@ -123,18 +123,18 @@ export function DepartmentCharts({
                 <GitCommit className="h-4 w-4" />
               </span>
               <h3 className="text-base font-bold text-slate-800">
-                Alur Siklus Permintaan (PR Lifecycle Funnel)
+                PR Lifecycle Funnel
               </h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Pelacakan posisi Purchase Request dari pengajuan awal hingga barang tiba di gudang
+              Track Purchase Requests from initial submission to warehouse receipt
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              {summary.completionRate}% Selesai (Completed)
+              {summary.completionRate}% Completed
             </span>
           </div>
         </div>
@@ -152,7 +152,7 @@ export function DepartmentCharts({
               >
                 <div className="flex items-center justify-between">
                   <span className={`text-[11px] font-bold uppercase tracking-wider ${stage.textColor}`}>
-                    Tahap {idx + 1}
+                    Stage {idx + 1}
                   </span>
                   <div
                     className="flex h-7 w-7 items-center justify-center rounded-lg shadow-2xs"
@@ -174,7 +174,7 @@ export function DepartmentCharts({
                 </div>
 
                 <div className="mt-3 border-t border-slate-200/60 pt-2 text-[10px] text-slate-500 flex items-center justify-between font-mono">
-                  <span>{stage.itemCount} Item Barang</span>
+                  <span>{stage.itemCount} Items</span>
                   <span>{Math.round((stage.count / (summary.totalPrCount || 1)) * 100)}%</span>
                 </div>
               </div>
@@ -196,11 +196,11 @@ export function DepartmentCharts({
                   <TrendingUp className="h-4 w-4" />
                 </span>
                 <h3 className="text-base font-bold text-slate-800">
-                  Tren Pengajuan Permintaan Bulanan
+                  Monthly Purchase Request Trend
                 </h3>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Aktivitas pembuatan PR dan status penyelesaiannya dalam 6 bulan terakhir
+                PR submissions and completion status over the last 6 months
               </p>
             </div>
 
@@ -215,7 +215,7 @@ export function DepartmentCharts({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Jumlah Dokumen (PR)
+                PR Count
               </button>
               <button
                 type="button"
@@ -226,7 +226,7 @@ export function DepartmentCharts({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Kuantitas Item (Barang)
+                Item Count
               </button>
             </div>
           </div>
@@ -275,12 +275,12 @@ export function DepartmentCharts({
                       <div className="absolute -top-16 z-30 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-center text-xs text-white shadow-xl animate-in fade-in zoom-in-95 duration-150">
                         <div className="font-semibold text-slate-200">{d.label}</div>
                         <div className="font-bold text-indigo-300 mt-0.5">
-                          Total: {d.totalPrs} PR ({d.totalItems} Item)
+                          Total: {d.totalPrs} PR ({d.totalItems} Items)
                         </div>
                         <div className="flex items-center justify-center gap-2 text-[10px] text-slate-300 mt-1">
-                          <span className="text-emerald-400 font-semibold">{d.completedPrs} Selesai</span>
+                          <span className="text-emerald-400 font-semibold">{d.completedPrs} Completed</span>
                           <span>·</span>
-                          <span className="text-blue-400">{d.inProgressPrs} Proses</span>
+                          <span className="text-blue-400">{d.inProgressPrs} In Progress</span>
                           <span>·</span>
                           <span className="text-amber-400">{d.pendingPrs} Pending</span>
                         </div>
@@ -341,15 +341,15 @@ export function DepartmentCharts({
             <div className="mt-2 flex items-center justify-center gap-5 border-t border-slate-100 pt-3 text-xs text-slate-600 flex-wrap">
               <div className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-xs bg-emerald-500" />
-                <span>Selesai (Barang Tiba)</span>
+                <span>Completed (Goods Received)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-xs bg-blue-500" />
-                <span>Proses PO & Pengiriman</span>
+                <span>PO &amp; Delivery in Progress</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="h-3 w-3 rounded-xs bg-amber-400" />
-                <span>Menunggu Approval / Draft</span>
+                <span>Pending Approval / Draft</span>
               </div>
             </div>
           </div>
@@ -362,10 +362,10 @@ export function DepartmentCharts({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
                 <Layers className="h-4 w-4" />
               </span>
-              <h3 className="text-base font-bold text-slate-800">Distribusi per Departemen</h3>
+              <h3 className="text-base font-bold text-slate-800">Distribution by Department</h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Proporsi permintaan antar departemen / unit pemohon
+              Share of requests across requesting departments
             </p>
           </div>
 
@@ -422,7 +422,7 @@ export function DepartmentCharts({
                     {hoveredDept.count} PR
                   </span>
                   <span className="text-[10px] font-medium text-slate-400">
-                    {hoveredDept.sharePercent.toFixed(1)}% porsi
+                    {hoveredDept.sharePercent.toFixed(1)}% share
                   </span>
                 </>
               ) : (
@@ -430,8 +430,8 @@ export function DepartmentCharts({
                   <span className="text-2xl font-black text-slate-800">
                     {summary.totalPrCount}
                   </span>
-                  <span className="text-[11px] font-medium text-purple-600">Total PR</span>
-                  <span className="text-[10px] text-slate-400">{deptShares.length} Departemen</span>
+                  <span className="text-[11px] font-medium text-purple-600">Total PRs</span>
+                  <span className="text-[10px] text-slate-400">{deptShares.length} Departments</span>
                 </>
               )}
             </div>
@@ -480,11 +480,11 @@ export function DepartmentCharts({
                 <Truck className="h-4 w-4" />
               </span>
               <h3 className="text-base font-bold text-slate-800">
-                Tracking Kedatangan Barang Aktif
+                Active Item Delivery Tracking
               </h3>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Pantau status item PR yang sedang diproses PO atau sedang dalam pengiriman supplier
+              Monitor PR items currently in PO processing or supplier transit
             </p>
           </div>
 
@@ -492,14 +492,14 @@ export function DepartmentCharts({
             href="/purchasing/purchase-requests"
             className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
           >
-            Buka Daftar PR Lengkap
+            View All PRs
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {activeTrackingItems.length === 0 ? (
           <div className="my-6 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-            Tidak ada item PR yang sedang menunggu pengiriman. Semua barang yang diajukan telah selesai diterima atau belum diterbitkan PO.
+            No PR items are currently awaiting delivery. All requested items have either been received or do not have a PO issued yet.
           </div>
         ) : (
           <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-100">
@@ -554,9 +554,9 @@ export function DepartmentCharts({
                     }`}
                   >
                     {item.status === "ORDERED"
-                      ? "Menunggu Vendor"
+                      ? "Awaiting Vendor"
                       : item.status === "PARTIAL_RECEIVED"
-                      ? "Diterima Sebagian"
+                      ? "Partially Received"
                       : item.status}
                   </span>
                 </div>

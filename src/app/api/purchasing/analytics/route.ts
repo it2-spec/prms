@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("[GET /api/purchasing/analytics] Error:", err);
     return NextResponse.json(
-      { error: "Gagal memuat data analitik purchasing" },
+      { error: "Failed to load purchasing analytics data" },
       { status: 500 },
     );
   }

@@ -40,19 +40,19 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showAlert("success", `Notifikasi uji coba berhasil dikirim ke perangkat ${device.user.name} (${device.deviceName || "Browser"})!`);
+        showAlert("success", `Test notification sent to ${device.user.name}'s device (${device.deviceName || "Browser"})!`);
       } else {
-        showAlert("error", data.error || "Gagal mengirim push notification.");
+        showAlert("error", data.error || "Failed to send push notification.");
       }
     } catch (err: any) {
-      showAlert("error", err.message || "Terjadi kesalahan jaringan.");
+      showAlert("error", err.message || "Network error occurred.");
     } finally {
       setTestingId(null);
     }
   };
 
   const handleDeleteDevice = async (id: string, name: string) => {
-    if (!confirm(`Cabut pendaftaran perangkat untuk ${name}? Perangkat ini tidak akan lagi menerima push notification.`)) {
+    if (!confirm(`Revoke device registration for ${name}? This device will no longer receive push notifications.`)) {
       return;
     }
 
@@ -63,12 +63,12 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
       });
       if (res.ok) {
         setDevices((prev) => prev.filter((d) => d.id !== id));
-        showAlert("success", "Perangkat berhasil dicabut.");
+        showAlert("success", "Device revoked successfully.");
       } else {
-        showAlert("error", "Gagal mencabut perangkat.");
+        showAlert("error", "Failed to revoke device.");
       }
     } catch (err: any) {
-      showAlert("error", err.message || "Terjadi kesalahan jaringan.");
+      showAlert("error", err.message || "Network error occurred.");
     } finally {
       setDeletingId(null);
     }
@@ -97,7 +97,7 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
             onClick={() => setAlert(null)}
             className="text-xs font-semibold hover:underline cursor-pointer"
           >
-            Tutup
+            Close
           </button>
         </div>
       )}
@@ -106,9 +106,9 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
       <Card>
         <div className="border-b border-slate-100 px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-slate-800">Daftar Perangkat Aktif</h3>
+            <h3 className="text-base font-bold text-slate-800">Active Devices</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Menampilkan {devices.length} perangkat yang terhubung dengan Web Push Service
+              Showing {devices.length} devices connected to the Web Push Service
             </p>
           </div>
         </div>
@@ -116,9 +116,9 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
         {devices.length === 0 ? (
           <div className="py-16 text-center text-slate-400">
             <Laptop className="w-12 h-12 mx-auto mb-3 text-slate-300 stroke-[1.5]" />
-            <p className="text-sm font-semibold text-slate-600">Belum ada perangkat terdaftar</p>
+            <p className="text-sm font-semibold text-slate-600">No devices registered yet</p>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-              Perangkat akan otomatis terdaftar saat pengguna mengizinkan notifikasi browser pada pop-up aktivasi.
+              Devices are automatically registered when users allow browser notifications on the activation prompt.
             </p>
           </div>
         ) : (
@@ -126,11 +126,11 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50/80 text-xs font-semibold text-slate-500 border-b border-slate-100">
                 <tr>
-                  <th className="px-6 py-3.5">Pengguna &amp; Role</th>
-                  <th className="px-6 py-3.5">Perangkat &amp; Browser</th>
-                  <th className="px-6 py-3.5">Status Web Push</th>
-                  <th className="px-6 py-3.5">Terdaftar Sejak</th>
-                  <th className="px-6 py-3.5 text-right">Aksi</th>
+                  <th className="px-6 py-3.5">User &amp; Role</th>
+                  <th className="px-6 py-3.5">Device &amp; Browser</th>
+                  <th className="px-6 py-3.5">Web Push Status</th>
+                  <th className="px-6 py-3.5">Registered Since</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -201,7 +201,7 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
                           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                          <span>Terhubung (Active)</span>
+                          <span>Connected (Active)</span>
                         </div>
                         <p className="text-[10px] text-slate-400 font-mono mt-0.5 max-w-[180px] truncate" title={d.endpoint}>
                           {d.endpoint.slice(0, 30)}...
@@ -224,14 +224,14 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
                             className="text-xs py-1.5 px-2.5 gap-1 border-slate-200 hover:border-blue-300 hover:text-blue-600"
                             disabled={testingId === d.id}
                             onClick={() => handleTestPush(d)}
-                            title="Kirim notifikasi uji coba ke browser ini"
+                            title="Send a test notification to this browser"
                           >
                             {testingId === d.id ? (
                               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                             ) : (
                               <Send className="w-3.5 h-3.5" />
                             )}
-                            <span>{testingId === d.id ? "Menguji..." : "Test Push"}</span>
+                            <span>{testingId === d.id ? "Testing..." : "Test Push"}</span>
                           </Button>
 
                           <Button
@@ -239,10 +239,10 @@ export default function DeviceTableClient({ initialDevices }: { initialDevices: 
                             className="text-xs py-1.5 px-2.5 gap-1"
                             disabled={deletingId === d.id}
                             onClick={() => handleDeleteDevice(d.id, d.user.name)}
-                            title="Cabut pendaftaran perangkat ini"
+                            title="Revoke this device registration"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            <span>Cabut</span>
+                            <span>Revoke</span>
                           </Button>
                         </div>
                       </td>

@@ -308,28 +308,28 @@ export default async function WarehouseDashboard() {
   const fulfillmentCategories: FulfillmentCategoryData[] = [
     {
       status: "CLOSED",
-      label: "Lengkap Diterima (Closed)",
+      label: "Fully Received (Closed)",
       count: closedPos,
       color: "#10b981", // emerald-500
       bgColor: "bg-emerald-50",
     },
     {
       status: "PARTIAL",
-      label: "Sebagian Diterima",
+      label: "Partially Received",
       count: partialPos,
       color: "#f59e0b", // amber-500
       bgColor: "bg-amber-50",
     },
     {
       status: "WAITING",
-      label: "Sedang Dikirim Supplier",
+      label: "In Transit from Supplier",
       count: waitingPos,
       color: "#3b82f6", // blue-500
       bgColor: "bg-blue-50",
     },
     {
       status: "PENDING",
-      label: "Belum Dikirim (Draft / Open)",
+      label: "Not Shipped (Draft / Open)",
       count: draftPos,
       color: "#94a3b8", // slate-400
       bgColor: "bg-slate-50",
@@ -341,25 +341,25 @@ export default async function WarehouseDashboard() {
 
   const stats = [
     {
-      label: "Receiving Hari Ini",
-      value: `${receivingToday} Dokumen`,
+      label: "Today's Receivings",
+      value: `${receivingToday} Documents`,
       icon: ArrowDownToLine,
       color: "text-emerald-600 bg-emerald-50",
     },
     {
-      label: "Outgoing Hari Ini",
-      value: `${outgoingToday} Dokumen`,
+      label: "Today's Outgoings",
+      value: `${outgoingToday} Documents`,
       icon: ArrowUpFromLine,
       color: "text-rose-600 bg-rose-50",
     },
     {
-      label: "Delivery Menunggu Scan",
-      value: `${pendingScan} Surat Jalan`,
+      label: "Deliveries Awaiting Scan",
+      value: `${pendingScan} Delivery Notes`,
       icon: ScanLine,
       color: "text-amber-600 bg-amber-50",
     },
     {
-      label: "PO Lengkap Diterima",
+      label: "POs Fully Received",
       value: `${closedPos} PO (${fulfillmentRate}%)`,
       icon: CheckCircle2,
       color: "text-blue-600 bg-blue-50",
@@ -369,11 +369,11 @@ export default async function WarehouseDashboard() {
   return (
     <div className="space-y-6">
       <PageTitle
-        title="Dashboard Warehouse & Material Control"
+        title="Warehouse & Material Control Dashboard"
         subtitle={
           dbUser?.warehouse?.name
-            ? `Monitoring mutasi material & receiving: ${dbUser.warehouse.name}`
-            : "Monitoring mutasi material & receiving gudang secara realtime"
+            ? `Real-time material movement & receiving monitoring: ${dbUser.warehouse.name}`
+            : "Real-time warehouse material movement & receiving monitoring"
         }
         breadcrumb={["Dashboard"]}
       />
@@ -416,8 +416,8 @@ export default async function WarehouseDashboard() {
         <Card>
           <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-slate-800">Delivery Menunggu Scan</h3>
-              <p className="text-xs text-slate-500">Surat Jalan yang telah dikirimkan oleh supplier</p>
+              <h3 className="text-sm font-semibold text-slate-800">Deliveries Awaiting Scan</h3>
+              <p className="text-xs text-slate-500">Delivery notes dispatched by suppliers</p>
             </div>
             <Link
               href="/warehouse/scan"
@@ -429,7 +429,7 @@ export default async function WarehouseDashboard() {
           <div className="divide-y divide-slate-100">
             {deliveredNotReceived.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-slate-400">
-                Tidak ada delivery menunggu scan
+                No deliveries awaiting scan
               </div>
             ) : (
               deliveredNotReceived.map((d) => (
@@ -461,20 +461,20 @@ export default async function WarehouseDashboard() {
         <Card>
           <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-slate-800">Recent Receiving</h3>
-              <p className="text-xs text-slate-500">Penerimaan barang terbaru di dock gudang</p>
+              <h3 className="text-sm font-semibold text-slate-800">Recent Receivings</h3>
+              <p className="text-xs text-slate-500">Latest goods received at the warehouse dock</p>
             </div>
             <Link
               href="/warehouse/receivings"
               className="text-xs font-semibold text-blue-600 hover:text-blue-700"
             >
-              Lihat Semua
+              View All
             </Link>
           </div>
           <div className="divide-y divide-slate-100">
             {recentReceivings.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-slate-400">
-                Belum ada receiving yang tercatat
+                No receivings recorded yet
               </div>
             ) : (
               recentReceivings.map((r) => (

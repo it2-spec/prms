@@ -13,7 +13,7 @@ export async function createReceiving(
   if (!user || user.role !== "WAREHOUSE") return { error: "Unauthorized" };
 
   const warehouseId = dbUser?.warehouseId;
-  if (!warehouseId) return { error: "Anda tidak terhubung ke warehouse manapun" };
+  if (!warehouseId) return { error: "You are not assigned to any warehouse" };
 
   const delivery = await prisma.delivery.findUnique({
     where: { id: deliveryId },
@@ -23,40 +23,40 @@ export async function createReceiving(
       receivings: { include: { details: true } },
     },
   });
-  if (!delivery) return { error: "Delivery tidak ditemukan" };
-  if (delivery.status === "CANCELLED") return { error: "Delivery ini telah dibatalkan oleh supplier" };
+  if (!delivery) return { error: "Delivery not found" };
+  if (delivery.status === "CANCELLED") return { error: "This delivery was cancelled by the supplier" };
 
   if (delivery.purchaseOrder.warehouseId && delivery.purchaseOrder.warehouseId !== warehouseId) {
     return {
-      error: "Pengiriman ini ditujukan untuk plant/gudang yang berbeda dan tidak dapat diproses oleh akun Anda",
+      error: "This delivery is for a different plant/warehouse and cannot be processed by your account",
     };
   }
 
   const pendingExists = delivery.receivings.some((r) => r.status === "PENDING");
-  if (pendingExists) return { error: "Sudah ada receiving pending untuk delivery ini" };
+  if (pendingExists) return { error: "A pending receiving already exists for this delivery" };
 
   const detailsRaw = String(formData.get("details") ?? "[]");
   let details: { deliveryDetailId: string; itemId: string; qtyOrdered: number; qtyDelivered: number; qtyReceived: number; receivedPackageQty?: number }[];
   try {
     details = JSON.parse(detailsRaw);
   } catch {
-    return { error: "Data item tidak valid" };
+    return { error: "Invalid item data" };
   }
 
-  if (!details.length) return { error: "Minimal satu item diisi" };
+  if (!details.length) return { error: "At least one item is required" };
 
   // BR-005: receiving tidak boleh melebihi outstanding qty PO
   const detailMap = new Map(delivery.details.map((d) => [d.id, d]));
   for (const d of details) {
     const dd = detailMap.get(d.deliveryDetailId);
-    if (!dd) return { error: "Item delivery tidak valid" };
+    if (!dd) return { error: "Invalid delivery item" };
     if (d.qtyReceived > d.qtyDelivered) {
-      return { error: `Qty receiving melebihi qty delivery untuk item` };
+      return { error: `Receiving qty exceeds delivery qty for item` };
     }
     const poDetail = dd.purchaseOrderDetail;
     const outstanding = poDetail.qty - poDetail.receivedQty;
     if (d.qtyReceived > outstanding) {
-      return { error: `Qty receiving melebihi outstanding PO (maks ${outstanding})` };
+      return { error: `Receiving qty exceeds PO outstanding qty (max ${outstanding})` };
     }
   }
 
@@ -127,7 +127,7 @@ export async function createReceiving(
     "CONFIRM_RECEIVING",
     "Delivery",
     delivery.id,
-    `Receiving ${receivingNumber} untuk ${delivery.deliveryNumber}`,
+    `Receiving ${receivingNumber} for ${delivery.deliveryNumber}`,
   );
   revalidatePath("/warehouse");
   revalidatePath("/warehouse/receivings");

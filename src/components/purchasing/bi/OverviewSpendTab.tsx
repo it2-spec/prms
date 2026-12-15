@@ -25,12 +25,24 @@ import {
 } from "lucide-react";
 import { Badge, Card, statusColor } from "@/components/ui";
 import {
-  PO_STATUS_LABEL,
   formatCompactCurrency,
   formatDateOnly,
   formatMoney,
 } from "@/lib/format";
 import type { PurchasingAnalyticsResponse } from "@/lib/purchasing-analytics-types";
+
+const PO_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  SENT: "Sent to Supplier",
+  WAITING_DELIVERY: "Waiting Delivery",
+  PARTIALLY_DELIVERED: "Partially Delivered",
+  WAITING_RECEIVING: "Waiting Receiving",
+  PARTIALLY_RECEIVED: "Partially Received",
+  RECEIVED: "Fully Received",
+  CLOSED: "Closed",
+  REVISED: "Revised",
+  CANCELLED: "Cancelled",
+};
 
 interface OverviewSpendTabProps {
   data: PurchasingAnalyticsResponse;
@@ -59,39 +71,39 @@ export function OverviewSpendTab({
 
   const kpiCards = [
     {
-      label: `Total Belanja PO (${currency})`,
+      label: `Total PO Spend (${currency})`,
       value: formatCompactCurrency(data.kpis.totalSpend, currency),
       sub: formatMoney(data.kpis.totalSpend, currency),
       icon: Wallet,
-      iconTone: "bg-[#14213D]/10 text-[#14213D]",
+      iconTone: "bg-primary/10 text-primary",
     },
     {
-      label: "PO Aktif (Terbit)",
-      value: `${data.kpis.activePoCount} PO`,
-      sub: `Pengiriman hari ini: ${data.kpis.deliveriesToday}`,
+      label: "Active POs (Issued)",
+      value: `${data.kpis.activePoCount} POs`,
+      sub: `Scheduled deliveries today: ${data.kpis.deliveriesToday}`,
       icon: FileText,
-      iconTone: "bg-blue-50 text-blue-700",
+      iconTone: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
     },
     {
-      label: `Nilai Outstanding (${currency})`,
+      label: `Outstanding Value (${currency})`,
       value: formatCompactCurrency(data.kpis.outstandingValue, currency),
-      sub: `${data.kpis.outstandingUnits.toLocaleString("id-ID")} unit belum diterima`,
+      sub: `${data.kpis.outstandingUnits.toLocaleString("id-ID")} units pending receipt`,
       icon: AlertCircle,
-      iconTone: "bg-amber-50 text-amber-700",
+      iconTone: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
     },
     {
-      label: "PR Menunggu PO",
-      value: `${data.kpis.prWaitingPoCount} PR`,
-      sub: "Status Approved / Partial PO",
+      label: "PRs Awaiting PO",
+      value: `${data.kpis.prWaitingPoCount} PRs`,
+      sub: "Approved / Partial PO status",
       icon: ClipboardList,
-      iconTone: "bg-orange-50 text-[#D97706]",
+      iconTone: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
     },
     {
-      label: "Realisasi Selesai",
+      label: "Fulfillment Rate",
       value: `${data.kpis.completionRate}%`,
-      sub: "PO berstatus Received / Closed",
+      sub: "POs Received / Closed",
       icon: CheckCircle2,
-      iconTone: "bg-emerald-50 text-emerald-700",
+      iconTone: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
     },
   ];
 
@@ -114,11 +126,11 @@ export function OverviewSpendTab({
                 <kpi.icon className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-slate-500">{kpi.label}</p>
-                <p className="mt-0.5 truncate text-lg font-extrabold text-[#14213D]">
+                <p className="truncate text-xs font-medium text-muted-foreground">{kpi.label}</p>
+                <p className="mt-0.5 truncate text-lg font-extrabold text-foreground">
                   {kpi.value}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-slate-500">{kpi.sub}</p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{kpi.sub}</p>
               </div>
             </div>
           </Card>
@@ -130,21 +142,21 @@ export function OverviewSpendTab({
         <Card className="lg:col-span-7" bodyClassName="!p-5">
           <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#14213D]/10 text-[#14213D]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <TrendingUp className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Tren Pembelian</h2>
-                <p className="text-xs text-slate-500">
-                  Nilai PO terbit dan jumlah PO sesuai rentang waktu terpilih
+                <h2 className="text-base font-bold text-foreground">Purchasing Spend Trend</h2>
+                <p className="text-xs text-muted-foreground">
+                  Issued PO value and count for the selected date range
                 </p>
               </div>
             </div>
           </div>
 
           {data.spendTrend.length === 0 ? (
-            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400">
-              Belum ada data PO aktif pada filter ini
+            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+              No active PO data for this filter
             </div>
           ) : (
             <div className="h-72 w-full min-w-0">
@@ -155,25 +167,26 @@ export function OverviewSpendTab({
                 >
                   <defs>
                     <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#14213D" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#14213D" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: "#64748B" }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => formatCompactCurrency(Number(v), currency).replace(/^(Rp |¥ )/, "")}
-                    tick={{ fontSize: 11, fill: "#64748B" }}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                     axisLine={false}
                     tickLine={false}
                     width={60}
                   />
                   <Tooltip
+                    cursor={{ stroke: "var(--border)", strokeDasharray: "4 4" }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const pt = payload[0].payload as {
@@ -182,12 +195,12 @@ export function OverviewSpendTab({
                         poCount: number;
                       };
                       return (
-                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-                          <div className="font-bold text-slate-900">{pt.label}</div>
-                          <div className="mt-1 text-slate-700">
+                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                          <div className="font-bold text-foreground">{pt.label}</div>
+                          <div className="mt-1 text-foreground/90">
                             Total: <span className="font-semibold">{formatMoney(pt.totalAmount, currency)}</span>
                           </div>
-                          <div className="text-slate-500">Jumlah PO: {pt.poCount} PO</div>
+                          <div className="text-muted-foreground">PO Count: {pt.poCount} POs</div>
                         </div>
                       );
                     }}
@@ -195,10 +208,10 @@ export function OverviewSpendTab({
                   <Area
                     type="monotone"
                     dataKey="totalAmount"
-                    stroke="#14213D"
-                    strokeWidth={2.5}
+                    stroke="var(--primary)"
+                    strokeWidth={2}
                     fill="url(#spendFill)"
-                    activeDot={{ r: 5, fill: "#D97706", stroke: "#FFFFFF", strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: "var(--primary)", stroke: "var(--background)", strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -209,44 +222,44 @@ export function OverviewSpendTab({
         <Card className="lg:col-span-5" bodyClassName="!p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Pembelian ke Supplier</h2>
-              <p className="text-xs text-slate-500">
-                Klik batang supplier untuk cross-filter dashboard
+              <h2 className="text-base font-bold text-foreground">Spend by Supplier</h2>
+              <p className="text-xs text-muted-foreground">
+                Click a supplier bar to cross-filter the dashboard
               </p>
             </div>
             <div
-              className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+              className="inline-flex rounded-lg border border-border bg-muted p-0.5 text-xs"
               role="group"
-              aria-label="Satuan peringkat supplier"
+              aria-label="Supplier ranking metric"
             >
               <button
                 type="button"
                 onClick={() => setSupplierMetric("amount")}
                 className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors ${
                   supplierMetric === "amount"
-                    ? "bg-[#14213D] text-white"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Nilai (Rp)
+                Value (Rp)
               </button>
               <button
                 type="button"
                 onClick={() => setSupplierMetric("count")}
                 className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition-colors ${
                   supplierMetric === "count"
-                    ? "bg-[#14213D] text-white"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Jumlah PO
+                PO Count
               </button>
             </div>
           </div>
 
           {sortedSuppliers.length === 0 ? (
-            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400">
-              Belum ada transaksi supplier pada filter ini
+            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+              No supplier transactions for this filter
             </div>
           ) : (
             <div className="h-72 w-full min-w-0">
@@ -256,7 +269,7 @@ export function OverviewSpendTab({
                   layout="vertical"
                   margin={{ top: 4, right: 18, left: 4, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                   <XAxis
                     type="number"
                     tickFormatter={(v) =>
@@ -264,35 +277,37 @@ export function OverviewSpendTab({
                         ? formatCompactCurrency(Number(v), currency).replace(/^(Rp |¥ )/, "")
                         : `${v}`
                     }
-                    tick={{ fontSize: 11, fill: "#64748B" }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     type="category"
-                    dataKey="name"
-                    width={125}
-                    tickFormatter={(val) => truncateLabel(String(val), 17)}
-                    tick={{ fontSize: 11, fill: "#334155" }}
+                    dataKey="code"
+                    width={76}
+                    tickFormatter={(val) => String(val || "-")}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: "#F1F5F9" }}
+                    cursor={{ fill: "var(--muted)", opacity: 0.4 }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const sup = payload[0].payload as (typeof sortedSuppliers)[number];
                       return (
-                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-                          <div className="font-bold text-slate-900">{sup.name}</div>
-                          <div className="mt-1 text-slate-700">
-                            Belanja: <span className="font-semibold">{formatMoney(sup.totalAmount, currency)}</span>
+                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                          <div className="font-bold text-foreground">
+                            {sup.name} ({sup.code})
                           </div>
-                          <div className="text-slate-600">
-                            PO: {sup.poCount} ({sup.sharePercent}%)
+                          <div className="mt-1 text-foreground/90">
+                            Spend: <span className="font-semibold">{formatMoney(sup.totalAmount, currency)}</span>
                           </div>
-                          <div className="mt-1 text-[11px] font-medium text-[#D97706]">
-                            Klik untuk filter supplier ini
+                          <div className="text-muted-foreground">
+                            POs: {sup.poCount} ({sup.sharePercent}%)
+                          </div>
+                          <div className="mt-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                            Click to filter by this supplier
                           </div>
                         </div>
                       );
@@ -312,7 +327,7 @@ export function OverviewSpendTab({
                       return (
                         <Cell
                           key={entry.supplierId}
-                          fill={isSelected ? "#D97706" : "#14213D"}
+                          fill={isSelected ? "#f59e0b" : "var(--primary)"}
                           opacity={activeSupplierId && !isSelected ? 0.35 : 1}
                         />
                       );
@@ -329,15 +344,15 @@ export function OverviewSpendTab({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-6" bodyClassName="!p-5">
           <div className="mb-4">
-            <h2 className="text-base font-bold text-slate-900">Belanja per Departemen</h2>
-            <p className="text-xs text-slate-500">
-              Klik batang departemen untuk cross-filter seluruh grafik
+            <h2 className="text-base font-bold text-foreground">Spend by Department</h2>
+            <p className="text-xs text-muted-foreground">
+              Click a department bar to cross-filter all charts
             </p>
           </div>
 
           {data.departmentSpend.length === 0 ? (
-            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400">
-              Belum ada data departemen pada filter ini
+            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+              No department data for this filter
             </div>
           ) : (
             <div className="h-72 w-full min-w-0">
@@ -346,7 +361,7 @@ export function OverviewSpendTab({
                   data={data.departmentSpend.slice(0, 10)}
                   margin={{ top: 8, right: 12, left: 4, bottom: 28 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="department"
                     interval={0}
@@ -354,29 +369,29 @@ export function OverviewSpendTab({
                     textAnchor="end"
                     height={55}
                     tickFormatter={(val) => truncateLabel(String(val), 15)}
-                    tick={{ fontSize: 11, fill: "#334155" }}
-                    axisLine={{ stroke: "#CBD5E1" }}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => formatCompactCurrency(Number(v), currency).replace(/^(Rp |¥ )/, "")}
-                    tick={{ fontSize: 11, fill: "#64748B" }}
+                    tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                     axisLine={false}
                     tickLine={false}
                     width={58}
                   />
                   <Tooltip
-                    cursor={{ fill: "#F1F5F9" }}
+                    cursor={{ fill: "var(--muted)", opacity: 0.4 }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const dept = payload[0].payload as (typeof data.departmentSpend)[number];
                       return (
-                        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-                          <div className="font-bold text-slate-900">{dept.department}</div>
-                          <div className="mt-1 text-slate-700">
+                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                          <div className="font-bold text-foreground">{dept.department}</div>
+                          <div className="mt-1 text-foreground/90">
                             Total: <span className="font-semibold">{formatMoney(dept.totalAmount, currency)}</span>
                           </div>
-                          <div className="text-slate-600">
+                          <div className="text-muted-foreground">
                             PO: {dept.poCount} ({dept.sharePercent}%)
                           </div>
                         </div>
@@ -397,7 +412,7 @@ export function OverviewSpendTab({
                       return (
                         <Cell
                           key={entry.department}
-                          fill={isSelected ? "#D97706" : "#2563EB"}
+                          fill={isSelected ? "#f59e0b" : "#3b82f6"}
                           opacity={activeDepartment && !isSelected ? 0.35 : 1}
                         />
                       );
@@ -411,17 +426,17 @@ export function OverviewSpendTab({
 
         <Card className="lg:col-span-6" bodyClassName="!p-5">
           <div className="mb-4">
-            <h2 className="text-base font-bold text-slate-900">
-              Top 10 Barang (Pareto Belanja)
+            <h2 className="text-base font-bold text-foreground">
+              Top 10 Items (Spend Pareto)
             </h2>
-            <p className="text-xs text-slate-500">
-              Klik nama barang untuk melihat grafik kenaikan harganya
+            <p className="text-xs text-muted-foreground">
+              Click an item name to view its price trend chart
             </p>
           </div>
 
           {data.topItemsBySpend.length === 0 ? (
-            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400">
-              Belum ada pembelian barang pada filter ini
+            <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">
+              No item purchases for this filter
             </div>
           ) : (
             <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
@@ -432,32 +447,32 @@ export function OverviewSpendTab({
                     key={item.itemId}
                     type="button"
                     onClick={() => onInspectItemPrice(item.itemId)}
-                    className="group w-full cursor-pointer rounded-lg border border-slate-100 bg-slate-50/60 p-2.5 text-left transition-colors hover:border-[#D97706]/50 hover:bg-amber-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14213D]"
+                    className="group w-full cursor-pointer rounded-lg border border-border bg-muted/40 p-2.5 text-left transition-colors hover:border-amber-500/50 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0 flex-1">
-                        <span className="mr-1.5 font-bold text-slate-400">#{idx + 1}</span>
-                        <span className="font-semibold text-slate-900 group-hover:text-[#14213D]">
+                        <span className="mr-1.5 font-bold text-muted-foreground">#{idx + 1}</span>
+                        <span className="font-semibold text-foreground">
                           {item.name}
                         </span>
-                        <span className="ml-1.5 text-[11px] text-slate-400">({item.code})</span>
+                        <span className="ml-1.5 text-[11px] text-muted-foreground">({item.code})</span>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1 font-bold text-[#14213D]">
+                      <div className="flex shrink-0 items-center gap-1 font-bold text-foreground">
                         <span>{formatCompactCurrency(item.totalAmount, currency)}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#D97706]" aria-hidden="true" />
+                        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground group-hover:text-amber-500" aria-hidden="true" />
                       </div>
                     </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-[#14213D] transition-all group-hover:bg-[#D97706]"
+                        className="h-full rounded-full bg-primary transition-all group-hover:bg-amber-500"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>
                         Qty: {item.totalQty.toLocaleString("id-ID")} {item.unit || ""} ({item.poCount} PO)
                       </span>
-                      <span>Rata-rata: {formatMoney(item.avgUnitPrice, currency)}</span>
+                      <span>Average: {formatMoney(item.avgUnitPrice, currency)}</span>
                     </div>
                   </button>
                 );
@@ -470,45 +485,45 @@ export function OverviewSpendTab({
       {/* Row 3: Operasional (PO Terbaru & Outstanding Items) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card bodyClassName="!p-0">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">PO Terbaru (Filter Aktif)</h2>
-              <p className="text-xs text-slate-500">
-                Pengiriman terjadwal hari ini: {data.kpis.deliveriesToday}
+              <h2 className="text-base font-bold text-foreground">Recent POs (Active Filter)</h2>
+              <p className="text-xs text-muted-foreground">
+                Scheduled deliveries today: {data.kpis.deliveriesToday}
               </p>
             </div>
             <Link
               href="/purchasing/purchase-orders"
-              className="text-xs font-semibold text-blue-700 hover:underline"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
             >
-              Semua PO
+              All POs
             </Link>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border">
             {data.operational.recentPOs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                Tidak ada PO pada filter yang dipilih
+              <div className="p-6 text-center text-xs text-muted-foreground">
+                No POs match the selected filter
               </div>
             ) : (
               data.operational.recentPOs.map((po) => (
                 <Link
                   key={po.id}
                   href={`/purchasing/purchase-orders/${po.id}`}
-                  className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">
+                    <div className="truncate text-sm font-semibold text-foreground">
                       {po.poNumber}
                     </div>
-                    <div className="truncate text-xs text-slate-500">
+                    <div className="truncate text-xs text-muted-foreground">
                       {po.supplierName} : {po.department} : {formatDateOnly(po.poDate)}
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <Badge color={statusColor(po.status)}>
-                      {PO_STATUS_LABEL[po.status] || po.status}
+                      {PO_STATUS_LABELS[po.status] || po.status}
                     </Badge>
-                    <span className="text-xs font-semibold text-slate-700">
+                    <span className="text-xs font-semibold text-foreground/80">
                       {formatMoney(po.totalAmount, po.currency)}
                     </span>
                   </div>
@@ -519,38 +534,38 @@ export function OverviewSpendTab({
         </Card>
 
         <Card bodyClassName="!p-0">
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="text-base font-bold text-slate-900">Item Outstanding Terbesar</h2>
-            <p className="text-xs text-slate-500">
-              Barang pada PO aktif yang belum diterima lengkap oleh gudang
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="text-base font-bold text-foreground">Largest Outstanding Items</h2>
+            <p className="text-xs text-muted-foreground">
+              Items on active POs not yet fully received by the warehouse
             </p>
           </div>
-          <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-80 divide-y divide-border overflow-y-auto">
             {data.operational.outstandingItems.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                Tidak ada item outstanding pada filter ini
+              <div className="p-6 text-center text-xs text-muted-foreground">
+                No outstanding items for this filter
               </div>
             ) : (
               data.operational.outstandingItems.map((item) => (
                 <Link
                   key={item.id}
                   href={`/purchasing/purchase-orders/${item.poId}`}
-                  className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900">
+                    <div className="truncate text-sm font-semibold text-foreground">
                       {item.itemName}
                     </div>
-                    <div className="truncate text-xs text-slate-500">
+                    <div className="truncate text-xs text-muted-foreground">
                       {item.poNumber} : {item.supplierName}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-xs font-bold text-amber-700">
-                      Sisa {item.remainingQty.toLocaleString("id-ID")} /{" "}
+                    <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                      Remaining {item.remainingQty.toLocaleString("id-ID")} /{" "}
                       {item.qty.toLocaleString("id-ID")} {item.unit || ""}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-muted-foreground">
                       {formatMoney(item.remainingValue, currency)}
                     </div>
                   </div>

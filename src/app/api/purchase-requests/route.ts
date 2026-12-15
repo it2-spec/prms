@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { nextPrNumber, writeAuditLog } from "@/lib/utils";
 import { notifyPrSubmitted } from "@/lib/notifications";
+import { validatePackagingQty } from "@/lib/packaging";
 
 // GET /api/purchase-requests
 export async function GET(req: NextRequest) {
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
 
     const allowedRoles = ["ADMIN_PRODUKSI", "ADMIN_INDIRECT", "PURCHASING", "DEPT_APPROVER"];
     if (!allowedRoles.includes(user.role)) {
-      return NextResponse.json({ error: "Role tidak diizinkan membuat PR" }, { status: 403 });
+      return NextResponse.json({ error: "Role is not authorized to create PRs" }, { status: 403 });
     }
 
     const body = await req.json();
@@ -169,18 +170,48 @@ export async function POST(req: NextRequest) {
     } = body;
 
     if (!department) {
-      return NextResponse.json({ error: "Departemen pemohon wajib diisi" }, { status: 400 });
+      return NextResponse.json({ error: "Requesting department is required" }, { status: 400 });
     }
 
     if (!Array.isArray(details) || details.length === 0) {
-      return NextResponse.json({ error: "Minimal harus ada 1 item kebutuhan" }, { status: 400 });
+      return NextResponse.json({ error: "At least 1 item is required" }, { status: 400 });
+    }
+
+    // Validasi kelipatan ukuran kemasan (packageSize > 1)
+    const masterItemIds = Array.from(
+      new Set(details.map((d: any) => d.itemId).filter((id: any): id is string => Boolean(id)))
+    );
+    if (masterItemIds.length > 0) {
+      const dbItems = await prisma.item.findMany({
+        where: { id: { in: masterItemIds } },
+        select: { id: true, code: true, name: true, unit: true, packageUnit: true, packageSize: true },
+      });
+      const itemMap = new Map(dbItems.map((it) => [it.id, it]));
+      for (let i = 0; i < details.length; i++) {
+        const d = details[i];
+        if (!d.itemId) continue;
+        const dbItem = itemMap.get(d.itemId);
+        if (!dbItem) continue;
+        const pkgCheck = validatePackagingQty(
+          Number(d.qty) || 0,
+          dbItem.packageSize != null ? Number(dbItem.packageSize) : null,
+          dbItem.packageUnit,
+          d.unit || dbItem.unit
+        );
+        if (!pkgCheck.isValid) {
+          return NextResponse.json(
+            { error: `Row #${i + 1} (${dbItem.code} - ${dbItem.name}): ${pkgCheck.message}` },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     // Validasi wewenang departemen
     if (user.role === "ADMIN_PRODUKSI" || user.role === "ADMIN_INDIRECT") {
       if (user.departments && user.departments.length > 0 && !user.departments.includes(department)) {
         return NextResponse.json(
-          { error: `Anda tidak memiliki hak akses untuk departemen '${department}'` },
+          { error: `You do not have permission for department '${department}'` },
           { status: 403 }
         );
       }
@@ -224,7 +255,7 @@ export async function POST(req: NextRequest) {
       "CREATE_PR",
       "PurchaseRequest",
       createdPR.id,
-      `Buat PR ${createdPR.prNumber} (${createdPR.department}) status ${createdPR.status}`
+      `Create PR ${createdPR.prNumber} (${createdPR.department}) status ${createdPR.status}`
     );
 
     if (createdPR.status === "PENDING_APPROVAL") {
@@ -239,6 +270,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, pr: createdPR });
   } catch (err: any) {
     console.error("POST /api/purchase-requests error:", err);
-    return NextResponse.json({ error: err.message || "Gagal membuat Purchase Request" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to create Purchase Request" }, { status: 500 });
   }
 }

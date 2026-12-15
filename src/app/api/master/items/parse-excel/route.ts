@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: "File tidak ditemukan" }, { status: 400 });
+      return NextResponse.json({ error: "File not found" }, { status: 400 });
     }
 
     const arrayBuffer = await file.arrayBuffer();
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
 
     const worksheet = workbook.worksheets[0];
     if (!worksheet) {
-      return NextResponse.json({ error: "File Excel tidak memiliki sheet" }, { status: 400 });
+      return NextResponse.json({ error: "Excel file has no sheets" }, { status: 400 });
     }
 
     // Detect header row — look for "DESCRIPTIONS" or "DESCRIPTION" in col 1
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     if (headerRow === -1) {
       return NextResponse.json({
-        error: "Header tidak ditemukan. Pastikan kolom pertama bernama 'DESCRIPTIONS'",
+        error: "Header not found. Ensure the first column is named 'DESCRIPTIONS'",
       }, { status: 400 });
     }
 
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     if (!colMap.NAME) {
       return NextResponse.json({
-        error: "Kolom DESCRIPTIONS tidak ditemukan di header",
+        error: "DESCRIPTIONS column not found in header",
       }, { status: 400 });
     }
 
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (items.length === 0) {
-      return NextResponse.json({ error: "Tidak ada item ditemukan di file" }, { status: 400 });
+      return NextResponse.json({ error: "No items found in file" }, { status: 400 });
     }
 
     return NextResponse.json({
@@ -128,6 +128,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error("parse-items-excel error:", err);
-    return NextResponse.json({ error: err.message || "Gagal membaca file Excel" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to read Excel file" }, { status: 500 });
   }
 }

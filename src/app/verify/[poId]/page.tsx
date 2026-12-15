@@ -153,9 +153,9 @@ export default async function VerifyPoPage({
           <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4 shadow-sm">
             <ShieldCheck className="w-8 h-8 text-emerald-600 shrink-0" />
             <div>
-              <p className="font-bold text-emerald-800 text-base">✅ STATUS: DOKUMEN RESMI &amp; TERVERIFIKASI SISTEM</p>
+              <p className="font-bold text-emerald-800 text-base">✅ STATUS: OFFICIAL &amp; SYSTEM-VERIFIED DOCUMENT</p>
               <p className="text-emerald-700 text-sm mt-0.5">
-                Dokumen ini telah diverifikasi penuh oleh PRMS — disetujui Manager &amp; Presdir. Hash SHA-256 cocok.
+                This document has been fully verified by VELTO — approved by Manager &amp; President Director. SHA-256 hash matches.
               </p>
             </div>
           </div>
@@ -164,8 +164,8 @@ export default async function VerifyPoPage({
           <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-5 py-4 shadow-sm">
             <ShieldX className="w-8 h-8 text-red-600 shrink-0" />
             <div>
-              <p className="font-bold text-red-800 text-base">⚠️ PERINGATAN: INTEGRITAS DOKUMEN TIDAK VALID</p>
-              <p className="text-red-700 text-sm mt-0.5">Data dokumen tidak cocok dengan hash yang tersimpan. Dokumen mungkin telah dimodifikasi.</p>
+              <p className="font-bold text-red-800 text-base">⚠️ WARNING: INVALID DOCUMENT INTEGRITY</p>
+              <p className="text-red-700 text-sm mt-0.5">Document data does not match the stored hash. The document may have been modified.</p>
             </div>
           </div>
         )}
@@ -173,8 +173,8 @@ export default async function VerifyPoPage({
           <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 shadow-sm">
             <ShieldAlert className="w-8 h-8 text-amber-600 shrink-0" />
             <div>
-              <p className="font-bold text-amber-800 text-base">⏳ DOKUMEN BELUM DISETUJUI</p>
-              <p className="text-amber-700 text-sm mt-0.5">PO ini belum mendapatkan persetujuan apapun.</p>
+              <p className="font-bold text-amber-800 text-base">⏳ DOCUMENT NOT YET APPROVED</p>
+              <p className="text-amber-700 text-sm mt-0.5">This PO has not received any approval yet.</p>
             </div>
           </div>
         )}
@@ -182,8 +182,8 @@ export default async function VerifyPoPage({
           <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl px-5 py-4 shadow-sm">
             <ShieldAlert className="w-8 h-8 text-blue-600 shrink-0" />
             <div>
-              <p className="font-bold text-blue-800 text-base">🔵 MENUNGGU PERSETUJUAN PRESDIR (L2)</p>
-              <p className="text-blue-700 text-sm mt-0.5">Sudah disetujui Manager Purchasing. Menunggu persetujuan akhir dari Presdir.</p>
+              <p className="font-bold text-blue-800 text-base">🔵 AWAITING PRESIDENT DIRECTOR APPROVAL (L2)</p>
+              <p className="text-blue-700 text-sm mt-0.5">Approved by Purchasing Manager. Waiting for final approval from President Director.</p>
             </div>
           </div>
         )}
@@ -202,7 +202,7 @@ export default async function VerifyPoPage({
           </div>
           <div className="text-right">
             <p className="text-slate-400 text-xs">PT. SAKAE RIKEN INDONESIA</p>
-            <p className="text-slate-300 text-xs mt-0.5">PRMS Verification Portal</p>
+            <p className="text-slate-300 text-xs mt-0.5">VELTO Verification Portal</p>
           </div>
         </div>
 
@@ -216,7 +216,7 @@ export default async function VerifyPoPage({
                 <User className="w-4.5 h-4.5 text-blue-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Dibuat Oleh</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Created By</p>
                 <p className="text-slate-900 font-semibold">{po.createdBy.name}</p>
                 <p className="text-xs text-slate-500">Purchasing · {formatDateID(po.poDate)}</p>
               </div>
@@ -228,13 +228,13 @@ export default async function VerifyPoPage({
                 <ShieldCheck className={`w-4.5 h-4.5 ${po.approvedById ? "text-amber-600" : "text-slate-400"}`} />
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">L1 — Manager Purchasing</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">L1 — Purchasing Manager</p>
                 {po.approvedBy && po.approvedAt ? (
                   <>
                     <p className="text-slate-900 font-semibold">{po.approvedBy.name}</p>
                     <p className="text-xs text-slate-500">{formatDateID(po.approvedAt)}</p>
                   </>
-                ) : <p className="text-slate-400 text-sm italic">Belum disetujui</p>}
+                ) : <p className="text-slate-400 text-sm italic">Not yet approved</p>}
               </div>
             </div>
 
@@ -244,13 +244,13 @@ export default async function VerifyPoPage({
                 <ShieldCheck className={`w-4.5 h-4.5 ${isVerified ? "text-emerald-600" : "text-slate-400"}`} />
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">L2 — Presdir</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">L2 — President Director</p>
                 {po.approvedL2By && po.approvedL2At ? (
                   <>
                     <p className="text-slate-900 font-semibold">{po.approvedL2By.name}</p>
                     <p className="text-xs text-slate-500">{formatDateID(po.approvedL2At)}</p>
                   </>
-                ) : <p className="text-slate-400 text-sm italic">Menunggu persetujuan</p>}
+                ) : <p className="text-slate-400 text-sm italic">Pending approval</p>}
               </div>
             </div>
 
@@ -260,7 +260,7 @@ export default async function VerifyPoPage({
                 <Building2 className="w-4.5 h-4.5 text-violet-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Tujuan Penggunaan</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Purpose / Usage</p>
                 <p className="text-slate-900 font-semibold">{po.purposeProject || "-"}</p>
                 <p className="text-xs text-slate-500">Dept: {po.department || po.warehouse?.name || "-"}</p>
               </div>
@@ -272,11 +272,11 @@ export default async function VerifyPoPage({
                 <CalendarCheck className="w-4.5 h-4.5 text-orange-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Jadwal Pengiriman</p>
+                <p className="text-xs text-slate-500 font-medium uppercase tracking-wider">Delivery Schedule</p>
                 <p className="text-slate-900 font-semibold">
                   {formatDeliverySchedule(po.expectedDelivery, po.deliveryDateType)}
                 </p>
-                <p className="text-xs text-slate-500">ke {po.warehouse?.name ?? "SRI Warehouse"}</p>
+                <p className="text-xs text-slate-500">to {po.warehouse?.name ?? "SRI Warehouse"}</p>
               </div>
             </div>
           </div>
@@ -295,7 +295,7 @@ export default async function VerifyPoPage({
 
             <div className="border-t border-slate-100 pt-4 space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-slate-500">Tanggal PO</span>
+                <span className="text-slate-500">PO Date</span>
                 <span className="font-medium text-slate-800">{formatDateShort(po.poDate)}</span>
               </div>
               {po.notes && (
@@ -305,7 +305,7 @@ export default async function VerifyPoPage({
                 </div>
               )}
               <div className="flex justify-between text-sm">
-                <span className="text-slate-500">Total Nilai</span>
+                <span className="text-slate-500">Total Value</span>
                 <span className="font-bold text-slate-900">{formatMoney(displayTotalValue, curr.code)}</span>
               </div>
             </div>
@@ -313,7 +313,7 @@ export default async function VerifyPoPage({
             {/* Hash Verification */}
             {po.verificationHash && (
               <div className="border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-400 uppercase tracking-wider mb-1">Hash Verifikasi (SHA-256)</p>
+                <p className="text-xs text-slate-400 uppercase tracking-wider mb-1">Verification Hash (SHA-256)</p>
                 <p className={`text-xs font-mono break-all leading-relaxed ${isVerified ? "text-emerald-600" : "text-red-500"}`}>
                   {po.verificationHash}
                 </p>
@@ -326,7 +326,7 @@ export default async function VerifyPoPage({
         <div className="border-t border-slate-100">
           <div className="px-6 py-3 bg-slate-50 flex items-center gap-2 border-b border-slate-100">
             <Package className="w-4 h-4 text-slate-500" />
-            <h2 className="text-sm font-semibold text-slate-700">Daftar Item ({po.details.length} baris)</h2>
+            <h2 className="text-sm font-semibold text-slate-700">Item List ({po.details.length} items)</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -339,10 +339,10 @@ export default async function VerifyPoPage({
                       <th className="px-4 py-3 text-center font-medium">Manufacturer</th>
                     </>
                   ) : (
-                    <th className="px-4 py-3 text-right font-medium">Kemasan</th>
+                    <th className="px-4 py-3 text-right font-medium">Packaging</th>
                   )}
                   <th className="px-4 py-3 text-right font-medium">Qty</th>
-                  <th className="px-4 py-3 text-right font-medium">Harga/Unit</th>
+                  <th className="px-4 py-3 text-right font-medium">Unit Price</th>
                   <th className="px-6 py-3 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
@@ -440,7 +440,7 @@ export default async function VerifyPoPage({
                   return (
                     <tr className="border-t-2 border-slate-200 bg-slate-50">
                       <td colSpan={4} className="px-6 py-3 text-right font-bold text-slate-700 text-sm uppercase tracking-wide">
-                        Total Nilai PO ({curr.code})
+                        Total PO Value ({curr.code})
                       </td>
                       <td className="px-6 py-3 text-right font-bold text-slate-900 text-base">
                         {formatMoney(displayTotalValue, curr.code)}
@@ -455,11 +455,11 @@ export default async function VerifyPoPage({
 
         {/* Footer Verifikasi */}
         <div className="border-t border-slate-100 px-6 py-4 bg-slate-50 flex items-center justify-between text-xs text-slate-400">
-          <span>PRMS · Procurement &amp; Receiving Management System · PT. Sakae Riken Indonesia</span>
+          <span>VELTO · Procurement &amp; Receiving Management System · PT. Sakae Riken Indonesia</span>
           {isVerified && (
             <span className="flex items-center gap-1 text-emerald-600 font-semibold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Terverifikasi
+              Verified
             </span>
           )}
         </div>
@@ -471,7 +471,7 @@ export default async function VerifyPoPage({
           <div className={`px-6 py-4 border-b ${isVerified ? "bg-emerald-50 border-emerald-100" : "bg-slate-50 border-slate-200"}`}>
             <h2 className={`text-sm font-bold flex items-center gap-2 ${isVerified ? "text-emerald-800" : "text-slate-800"}`}>
               <ShieldCheck className="w-4 h-4" />
-              Jejak Digital Tanda Tangan &amp; Persetujuan (2 Tingkat)
+              Digital Signature &amp; Approval Audit Trail (2 Levels)
             </h2>
           </div>
           <div className="p-6">
@@ -514,12 +514,12 @@ export default async function VerifyPoPage({
                   )}
                 </div>
                 <p className="font-bold text-amber-900 mt-2">{po.approvedBy?.name ?? "-"}</p>
-                <p className="text-xs text-amber-700">Manager Purchasing</p>
+                <p className="text-xs text-amber-700">Purchasing Manager</p>
                 <p className="text-xs text-amber-600 mt-1">{formatDateID(po.approvedAt)}</p>
               </div>
               {/* L2: Presdir */}
               <div className={`text-center border-2 rounded-xl p-4 ${po.approvedL2ById ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"}`}>
-                <p className={`text-xs uppercase tracking-wider mb-2 font-semibold ${po.approvedL2ById ? "text-emerald-700" : "text-slate-500"}`}>L2 — Presdir</p>
+                <p className={`text-xs uppercase tracking-wider mb-2 font-semibold ${po.approvedL2ById ? "text-emerald-700" : "text-slate-500"}`}>L2 — President Director</p>
                 <div className="h-14 flex flex-col items-center justify-center">
                   {po.approvedL2ById && po.approvedL2By?.signatureImage ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -534,11 +534,11 @@ export default async function VerifyPoPage({
                       Digitally Verified
                     </div>
                   ) : (
-                    <span className="text-xs text-slate-400 italic">Menunggu Persetujuan</span>
+                    <span className="text-xs text-slate-400 italic">Pending Approval</span>
                   )}
                 </div>
                 <p className={`font-bold mt-2 ${po.approvedL2ById ? "text-emerald-900" : "text-slate-400"}`}>{po.approvedL2By?.name || "( ........................ )"}</p>
-                <p className="text-xs text-slate-500">Presdir</p>
+                <p className="text-xs text-slate-500">President Director</p>
                 <p className="text-xs text-slate-400 mt-1">{po.approvedL2At ? formatDateID(po.approvedL2At) : "-"}</p>
               </div>
               {/* Supplier */}
@@ -552,12 +552,12 @@ export default async function VerifyPoPage({
             </div>
             {/* Trace Info */}
             <div className="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-400 space-y-1">
-              <p><span className="font-medium text-slate-500">Keperluan:</span> {po.purposeProject || po.department || "-"}</p>
-              <p><span className="font-medium text-slate-500">Dibuat:</span> {formatDateID(po.poDate)} oleh {po.createdBy.name}</p>
-              <p><span className="font-medium text-slate-500">L1 — Manager:</span> {po.approvedAt ? formatDateID(po.approvedAt) : "-"} oleh {po.approvedBy?.name ?? "-"}</p>
-              <p><span className="font-medium text-slate-500">L2 — Presdir:</span> {po.approvedL2At ? formatDateID(po.approvedL2At) : "-"} oleh {po.approvedL2By?.name ?? "-"}</p>
+              <p><span className="font-medium text-slate-500">Purpose:</span> {po.purposeProject || po.department || "-"}</p>
+              <p><span className="font-medium text-slate-500">Created:</span> {formatDateID(po.poDate)} by {po.createdBy.name}</p>
+              <p><span className="font-medium text-slate-500">L1 — Manager:</span> {po.approvedAt ? formatDateID(po.approvedAt) : "-"} by {po.approvedBy?.name ?? "-"}</p>
+              <p><span className="font-medium text-slate-500">L2 — President Director:</span> {po.approvedL2At ? formatDateID(po.approvedL2At) : "-"} by {po.approvedL2By?.name ?? "-"}</p>
               {po.verificationHash && (
-                <p className="break-all"><span className="font-medium text-slate-500">Hash Verifikasi:</span> {po.verificationHash}</p>
+                <p className="break-all"><span className="font-medium text-slate-500">Verification Hash:</span> {po.verificationHash}</p>
               )}
             </div>
           </div>

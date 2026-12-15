@@ -38,53 +38,53 @@ function getNotificationVisual(type: string) {
     case "PR_PENDING_APPROVAL":
       return {
         icon: Clock,
-        bgClass: "bg-amber-100 text-amber-600",
-        label: "Persetujuan PR",
+        bgClass: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+        label: "PR Approval",
       };
     case "PR_APPROVED":
       return {
         icon: ShieldCheck,
-        bgClass: "bg-emerald-100 text-emerald-600",
-        label: "PR Disetujui",
+        bgClass: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+        label: "PR Approved",
       };
     case "PR_REJECTED":
     case "PO_CANCELLED":
       return {
         icon: XCircle,
-        bgClass: "bg-rose-100 text-rose-600",
-        label: "Ditolak / Batal",
+        bgClass: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
+        label: "Rejected / Cancelled",
       };
     case "PR_ORDERED":
     case "PR_PARTIAL_PO":
       return {
         icon: ShoppingBag,
-        bgClass: "bg-indigo-100 text-indigo-600",
-        label: "PO Diterbitkan",
+        bgClass: "bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400",
+        label: "PO Issued",
       };
     case "PR_PARTIAL_RECEIVED":
       return {
         icon: Truck,
-        bgClass: "bg-amber-100 text-amber-600",
-        label: "Diterima Sebagian",
+        bgClass: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+        label: "Partially Received",
       };
     case "PR_COMPLETED":
       return {
         icon: CheckCircle2,
-        bgClass: "bg-emerald-100 text-emerald-600",
-        label: "Barang Lengkap",
+        bgClass: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+        label: "Goods Completed",
       };
     case "PO_APPROVED_L1":
     case "PO_APPROVED_L2":
       return {
         icon: ShieldCheck,
-        bgClass: "bg-emerald-100 text-emerald-600",
-        label: "PO Disetujui",
+        bgClass: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+        label: "PO Approved",
       };
     case "NEW_PO":
     default:
       return {
         icon: FileText,
-        bgClass: "bg-blue-100 text-blue-600",
+        bgClass: "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
         label: "Info",
       };
   }
@@ -116,21 +116,21 @@ function playGentleChime() {
   }
 }
 
-function formatRelativeTime(dateStr: string, isEnglish: boolean): string {
+function formatRelativeTime(dateStr: string): string {
   const date = new Date(dateStr);
   const now = new Date();
   const diffInSec = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-  if (diffInSec < 60) return isEnglish ? "Just now" : "Baru saja";
+  if (diffInSec < 60) return "Just now";
   const diffInMin = Math.floor(diffInSec / 60);
-  if (diffInMin < 60) return isEnglish ? `${diffInMin}m ago` : `${diffInMin} mnt lalu`;
+  if (diffInMin < 60) return `${diffInMin}m ago`;
   const diffInHours = Math.floor(diffInMin / 60);
-  if (diffInHours < 24) return isEnglish ? `${diffInHours}h ago` : `${diffInHours} jam lalu`;
+  if (diffInHours < 24) return `${diffInHours}h ago`;
   const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays === 1) return isEnglish ? "Yesterday" : "Kemarin";
-  if (diffInDays < 7) return isEnglish ? `${diffInDays}d ago` : `${diffInDays} hari lalu`;
+  if (diffInDays === 1) return "Yesterday";
+  if (diffInDays < 7) return `${diffInDays}d ago`;
 
-  return new Intl.DateTimeFormat(isEnglish ? "en-US" : "id-ID", {
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
   }).format(date);
@@ -331,13 +331,13 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
         {/* Bell Button */}
         <button
           onClick={() => setOpen(!open)}
-          className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-          title={isApprover ? "Notifications" : "Notifikasi"}
+          className="relative p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring/30"
+          title="Notifications"
           aria-label="Notifications"
         >
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-xs animate-in zoom-in-50 duration-200">
+            <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-background shadow-xs animate-in zoom-in-50 duration-200">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -345,16 +345,16 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
 
         {/* Popover Dropdown */}
         {open && (
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-popover text-popover-foreground rounded-2xl border border-border shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
             {/* Header */}
-            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-4 py-3 bg-muted/50 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-800 text-sm">
-                  {isApprover ? "Notifications" : "Notifikasi"}
+                <span className="font-bold text-foreground text-sm">
+                  Notifications
                 </span>
                 {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                    {unreadCount} {isApprover ? "new" : "baru"}
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                    {unreadCount} new
                   </span>
                 )}
               </div>
@@ -362,21 +362,21 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
                 <button
                   onClick={handleMarkAllRead}
                   disabled={loading}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
-                  <span>{isApprover ? "Mark all read" : "Tandai dibaca"}</span>
+                  <span>Mark all read</span>
                 </button>
               )}
             </div>
 
             {/* List */}
-            <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+            <div className="max-h-[380px] overflow-y-auto divide-y divide-border">
               {notifications.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">
-                  <Bell className="w-8 h-8 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
+                <div className="py-10 text-center text-muted-foreground">
+                  <Bell className="w-8 h-8 mx-auto mb-2 text-muted-foreground/50 stroke-[1.5]" />
                   <p className="text-xs font-medium">
-                    {isApprover ? "No notifications yet" : "Belum ada notifikasi"}
+                    No notifications yet
                   </p>
                 </div>
               ) : (
@@ -390,8 +390,8 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
                       onClick={() => handleNotificationClick(notif)}
                       className={`p-3.5 transition-colors cursor-pointer flex items-start gap-3 text-left ${
                         notif.isRead
-                          ? "hover:bg-slate-50 bg-white"
-                          : "bg-blue-50/40 hover:bg-blue-50/70"
+                          ? "hover:bg-muted/50 bg-popover"
+                          : "bg-primary/5 hover:bg-primary/10 dark:bg-primary/10 dark:hover:bg-primary/15"
                       }`}
                     >
                       {/* Icon based on notification type */}
@@ -407,31 +407,31 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
                           <p
                             className={`text-xs truncate ${
                               notif.isRead
-                                ? "font-semibold text-slate-800"
-                                : "font-bold text-slate-900"
+                                ? "font-semibold text-foreground/90"
+                                : "font-bold text-foreground"
                             }`}
                           >
                             {notif.title}
                           </p>
                           {!notif.isRead && (
-                            <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                            <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0" />
                           )}
                         </div>
-                        <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 leading-relaxed">
+                        <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-relaxed">
                           {notif.message}
                         </p>
-                        <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-1.5 font-medium">
+                        <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-1.5 font-medium">
                           <Clock className="w-3 h-3" />
-                          <span>{formatRelativeTime(notif.createdAt, isApprover)}</span>
+                          <span>{formatRelativeTime(notif.createdAt)}</span>
                           {notif.link && (
                             <>
                               <span>·</span>
-                              <span className="text-blue-600 hover:underline flex items-center gap-0.5 font-semibold">
+                              <span className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 font-semibold">
                                 {isApprover
                                   ? "Review"
                                   : notif.link.includes("/purchase-requests")
-                                  ? "Buka PR"
-                                  : "Lihat"}
+                                  ? "Open PR"
+                                  : "View"}
                                 <ExternalLink className="w-2.5 h-2.5" />
                               </span>
                             </>
@@ -449,7 +449,7 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
 
       {/* Non-intrusive In-App Floating Toast Banner */}
       {toastNotif && (
-        <div className="fixed bottom-5 right-5 z-[9999] max-w-sm sm:max-w-md w-full bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-2xl p-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-5 right-5 z-[9999] max-w-sm sm:max-w-md w-full bg-popover/95 text-popover-foreground backdrop-blur-md rounded-2xl border border-border shadow-2xl p-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3.5">
             {/* Icon */}
             <div className="shrink-0 mt-0.5">
@@ -472,20 +472,20 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
                   </span>
-                  <p className="text-xs font-bold text-slate-900 truncate">
+                  <p className="text-xs font-bold text-foreground truncate">
                     {toastNotif.title}
                   </p>
                 </div>
                 <button
                   onClick={() => setToastNotif(null)}
-                  className="text-slate-400 hover:text-slate-600 p-0.5 rounded-md cursor-pointer transition-colors"
-                  title="Tutup"
+                  className="text-muted-foreground hover:text-foreground p-0.5 rounded-md cursor-pointer transition-colors"
+                  title="Close"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
                 {toastNotif.message}
               </p>
 
@@ -499,18 +499,18 @@ export default function NotificationBell({ isApprover = false }: NotificationBel
                     {isApprover
                       ? "Review PO"
                       : toastNotif.link?.includes("/purchase-requests")
-                      ? "Lihat Detail PR"
+                      ? "View PR Details"
                       : toastNotif.link?.includes("/purchase-orders")
-                      ? "Lihat PO"
-                      : "Buka / Muat Ulang"}
+                      ? "View PO"
+                      : "Open / Reload"}
                   </span>
                   <ExternalLink className="w-3 h-3" />
                 </button>
                 <button
                   onClick={() => setToastNotif(null)}
-                  className="text-slate-500 hover:text-slate-700 hover:bg-slate-100 text-xs font-medium px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground hover:bg-muted text-xs font-medium px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer"
                 >
-                  {isApprover ? "Dismiss" : "Nanti"}
+                  Dismiss
                 </button>
               </div>
             </div>

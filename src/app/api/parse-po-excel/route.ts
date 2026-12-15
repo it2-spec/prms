@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: "File Excel wajib diunggah" }, { status: 400 });
+      return NextResponse.json({ error: "Excel file is required" }, { status: 400 });
     }
 
     const filename = file.name || "";
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.items || parsed.items.length === 0) {
       return NextResponse.json(
-        { error: "Tidak ada baris item yang berhasil diekstrak dari file Excel ini." },
+        { error: "No item rows could be extracted from this Excel file." },
         { status: 400 }
       );
     }
@@ -314,7 +314,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Excel PO upload error:", error);
     return NextResponse.json(
-      { error: error.message || "Gagal memproses file Excel PO" },
+      { error: error.message || "Failed to process PO Excel file" },
       { status: 500 }
     );
   }

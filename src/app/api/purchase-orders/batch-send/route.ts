@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
 
     if (!Array.isArray(poIds) || poIds.length === 0) {
       return NextResponse.json(
-        { error: "Pilih setidaknya satu Purchase Order untuk dikirim ke supplier." },
+        { error: "Select at least one Purchase Order to send to the supplier." },
         { status: 400 }
       );
     }
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Tidak ada PO yang memenuhi syarat untuk dikirim (pastikan PO sudah ditandatangani dan belum pernah dikirim).",
+            "No eligible POs to send (ensure POs are signed and have not been sent yet).",
         },
         { status: 400 }
       );
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
         "SEND_PO",
         "PurchaseOrder",
         po.id,
-        `PO ${po.poNumber} dikirim ke supplier (Pengiriman Massal oleh ${user.name || user.username})`
+        `PO ${po.poNumber} sent to supplier (Batch Send by ${user.name || user.username})`
       );
 
       await notifyPoSentToSupplier({
@@ -86,12 +86,12 @@ export async function POST(req: NextRequest) {
       success: true,
       count: eligiblePOs.length,
       sentPoNumbers: eligiblePOs.map((p) => p.poNumber),
-      message: `Berhasil mengirim ${eligiblePOs.length} Purchase Order resmi ke supplier!`,
+      message: `Successfully sent ${eligiblePOs.length} official Purchase Orders to supplier(s)!`,
     });
   } catch (error: any) {
     console.error("Error in batch-send PO API:", error);
     return NextResponse.json(
-      { error: error?.message || "Terjadi kesalahan saat memproses pengiriman massal PO" },
+      { error: error?.message || "Failed to process batch PO send" },
       { status: 500 }
     );
   }

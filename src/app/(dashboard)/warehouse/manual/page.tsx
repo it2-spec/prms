@@ -15,47 +15,47 @@ async function createManualReceiving(
   "use server";
   const { user, dbUser } = await getSessionUser();
   if (!user || user.role !== "WAREHOUSE") return { error: "Unauthorized" };
-  if (!dbUser?.warehouseId) return { error: "Anda tidak terhubung ke warehouse manapun" };
+  if (!dbUser?.warehouseId) return { error: "You are not assigned to any warehouse" };
 
   const poId = String(formData.get("poId") ?? "");
   const suratJalan = String(formData.get("suratJalan") ?? "").trim();
   const shipDateRaw = String(formData.get("shipDate") ?? "");
   const detailsRaw = String(formData.get("details") ?? "[]");
 
-  if (!poId) return { error: "PO wajib dipilih" };
-  if (!suratJalan) return { error: "Nomor Surat Jalan wajib diisi" };
-  if (!shipDateRaw) return { error: "Tanggal kirim wajib diisi" };
+  if (!poId) return { error: "Purchase Order is required" };
+  if (!suratJalan) return { error: "Delivery Note No. is required" };
+  if (!shipDateRaw) return { error: "Ship date is required" };
 
   let details: { itemId: string; qtyOrdered: number; qtyReceived: number }[];
   try {
     details = JSON.parse(detailsRaw);
   } catch {
-    return { error: "Data item tidak valid" };
+    return { error: "Invalid item data" };
   }
-  if (!details.length) return { error: "Minimal satu item" };
+  if (!details.length) return { error: "At least one item is required" };
 
   const po = await prisma.purchaseOrder.findUnique({
     where: { id: poId },
     include: { details: { include: { item: true } } },
   });
-  if (!po) return { error: "PO tidak ditemukan" };
+  if (!po) return { error: "Purchase Order not found" };
   if (po.warehouseId && po.warehouseId !== dbUser.warehouseId) {
-    return { error: "PO ini ditujukan untuk plant/gudang yang berbeda dan tidak dapat diproses oleh akun Anda" };
+    return { error: "This PO is for a different plant/warehouse and cannot be processed by your account" };
   }
 
   const poDetailMap = new Map(po.details.map((d) => [d.itemId, d]));
   for (const d of details) {
     const pod = poDetailMap.get(d.itemId);
-    if (!pod) return { error: "Item tidak sesuai PO" };
+    if (!pod) return { error: "Item does not match PO" };
 
     const pkgSize = Number(pod.item?.packageSize ?? 1);
     const pkgQty = Math.floor(d.qtyReceived);
     const kgReceived = pkgQty * pkgSize;
 
-    if (pkgQty <= 0) return { error: "Jumlah kemasan receiving harus minimal 1" };
+    if (pkgQty <= 0) return { error: "Received package quantity must be at least 1" };
     const outstandingKg = pod.qty - pod.receivedQty;
     if (kgReceived > outstandingKg) {
-      return { error: `Receiving (${pkgQty} ${pod.item?.packageUnit || "kemasan"}) melebihi sisa PO` };
+      return { error: `Receiving (${pkgQty} ${pod.item?.packageUnit || "packages"}) exceeds remaining PO balance` };
     }
   }
 
@@ -149,7 +149,7 @@ async function createManualReceiving(
     "MANUAL_RECEIVING",
     "PurchaseOrder",
     po.id,
-    `Manual receiving ${receivingNumber} (QR rusak)`,
+    `Manual receiving ${receivingNumber} (damaged QR)`,
   );
   revalidatePath("/warehouse");
   revalidatePath("/warehouse/receivings");
@@ -175,7 +175,7 @@ export default async function ManualInputPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <PageTitle
         title="Manual Input Receiving"
-        subtitle="Digunakan saat QR rusak atau tidak terbaca (BR-007)"
+        subtitle="Used when QR code is damaged or unreadable (BR-007)"
         breadcrumb={["Receiving", "Manual Input"]}
       />
       <Card>

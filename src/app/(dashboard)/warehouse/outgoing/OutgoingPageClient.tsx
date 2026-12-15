@@ -108,7 +108,7 @@ export default function OutgoingPageClient({
 
   const activeWarehouse =
     warehouses.find((w) => w.id === selectedWarehouseId) || warehouses[0];
-  const warehouseName = activeWarehouse?.name || "Gudang";
+  const warehouseName = activeWarehouse?.name || "Warehouse";
 
   useEffect(() => {
     return () => {
@@ -149,7 +149,7 @@ export default function OutgoingPageClient({
 
       const el = document.getElementById(SCANNER_ID);
       if (!el) {
-        throw new Error("Wadah kamera scanner belum siap.");
+        throw new Error("Scanner camera container is not ready.");
       }
 
       const scanner = new Html5Qrcode(SCANNER_ID);
@@ -212,8 +212,8 @@ export default function OutgoingPageClient({
       setStarting(false);
       setErrorMsg(
         err?.message?.includes("Permission") || err?.name === "NotAllowedError"
-          ? "Izin kamera ditolak oleh browser. Mohon izinkan akses kamera di pengaturan browser Anda."
-          : "Gagal menghubungkan ke kamera. Silakan gunakan form pencarian manual di bawah."
+          ? "Camera permission denied by your browser. Please allow camera access in your browser settings."
+          : "Failed to connect to the camera. Please use the manual search form below."
       );
     }
   }
@@ -244,7 +244,7 @@ export default function OutgoingPageClient({
     if (cart.length > 0) {
       if (
         !confirm(
-          "Mengganti gudang akan mengosongkan keranjang saat ini. Lanjutkan mengganti gudang?"
+          "Changing the warehouse will clear your current cart. Continue changing warehouse?"
         )
       ) {
         return;
@@ -271,14 +271,14 @@ export default function OutgoingPageClient({
       );
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Kode part tidak ditemukan di sistem");
+        setErrorMsg(data.error || "Part code not found in the system");
         setItemData(null);
       } else {
         setItemData(data as BalanceData);
         setQty(1);
       }
     } catch {
-      setErrorMsg("Gagal memuat data stok part");
+      setErrorMsg("Failed to load part stock data");
     } finally {
       setLookupLoading(false);
     }
@@ -296,11 +296,11 @@ export default function OutgoingPageClient({
   function handleAddToCart() {
     if (!itemData) return;
     if (itemData.balancePkgQty <= 0) {
-      setErrorMsg(`Stok ${itemData.item.name} di ${warehouseName} kosong (0 ${itemData.item.packageUnit || "kemasan"}).`);
+      setErrorMsg(`Stock for ${itemData.item.name} in ${warehouseName} is empty (0 ${itemData.item.packageUnit || "packages"}).`);
       return;
     }
     if (qty <= 0) {
-      setErrorMsg("Jumlah pengeluaran minimal 1");
+      setErrorMsg("Outgoing quantity must be at least 1");
       return;
     }
 
@@ -310,8 +310,8 @@ export default function OutgoingPageClient({
 
     if (totalDesired > itemData.balancePkgQty) {
       setErrorMsg(
-        `Stok tidak mencukupi! Tersedia hanya ${itemData.balancePkgQty} ${itemData.item.packageUnit || "kemasan"}. ${
-          currentCartQty > 0 ? `(Sudah ada ${currentCartQty} di keranjang)` : ""
+        `Insufficient stock! Only ${itemData.balancePkgQty} ${itemData.item.packageUnit || "packages"} available. ${
+          currentCartQty > 0 ? `(${currentCartQty} already in cart)` : ""
         }`,
       );
       return;
@@ -332,10 +332,10 @@ export default function OutgoingPageClient({
           itemId: itemData.item.id,
           itemCode: itemData.item.code,
           itemName: itemData.item.name,
-          packageUnit: itemData.item.packageUnit || "Kemasan",
+          packageUnit: itemData.item.packageUnit || "Package",
           packageSize: itemData.item.packageSize,
           packageQty: qty,
-          unit: itemData.item.unit || "satuan",
+          unit: itemData.item.unit || "unit",
           availableStock: itemData.balancePkgQty,
         },
       ]);
@@ -347,7 +347,7 @@ export default function OutgoingPageClient({
     setDetectedCode(null);
     setErrorMsg(null);
     setSuccessMsg({
-      text: `Item ${itemData.item.name} (+${qty} ${itemData.item.packageUnit || "kemasan"}) ditambahkan ke keranjang.`,
+      text: `Item ${itemData.item.name} (+${qty} ${itemData.item.packageUnit || "packages"}) added to cart.`,
     });
   }
 
@@ -361,7 +361,7 @@ export default function OutgoingPageClient({
 
     if (newQty > target.availableStock) {
       setErrorMsg(
-        `Maksimal kuantitas untuk ${target.itemName} adalah ${target.availableStock} ${target.packageUnit}`,
+        `Maximum quantity for ${target.itemName} is ${target.availableStock} ${target.packageUnit}`,
       );
       return;
     }
@@ -379,7 +379,7 @@ export default function OutgoingPageClient({
   // Simpan Semua Item di Keranjang ke Database
   async function handleSubmitAll() {
     if (!cart.length) {
-      setErrorMsg("Keranjang masih kosong");
+      setErrorMsg("Cart is empty");
       return;
     }
 
@@ -427,8 +427,8 @@ export default function OutgoingPageClient({
 
         const numbersText = created.map((c) => c.outgoingNumber).join(", ");
         setSuccessMsg({
-          text: `Berhasil mengeluarkan ${created.length} item material dari ${warehouseName}!`,
-          details: `Nomor Transaksi: ${numbersText} (Tercatat sebagai baris tersendiri)`,
+          text: `Successfully issued ${created.length} material item(s) from ${warehouseName}!`,
+          details: `Transaction No.: ${numbersText} (Recorded as individual lines)`,
         });
 
         setTimeout(() => {
@@ -436,7 +436,7 @@ export default function OutgoingPageClient({
         }, 100);
       }
     } catch {
-      setErrorMsg("Terjadi kesalahan jaringan saat menyimpan pengeluaran");
+      setErrorMsg("Network error occurred while saving outgoing transaction");
     } finally {
       setSubmitting(false);
     }
@@ -446,7 +446,7 @@ export default function OutgoingPageClient({
   async function handleCancelOutgoing(outgoingId: string, outgoingNumber: string) {
     if (
       !confirm(
-        `Yakin ingin membatalkan transaksi ${outgoingNumber}? Stok barang akan dikembalikan ke saldo gudang ${warehouseName}.`
+        `Are you sure you want to cancel transaction ${outgoingNumber}? Stock will be returned to ${warehouseName}.`
       )
     ) {
       return;
@@ -466,8 +466,8 @@ export default function OutgoingPageClient({
           )
         );
         setSuccessMsg({
-          text: `Transaksi ${outgoingNumber} berhasil dibatalkan.`,
-          details: `Stok barang telah dikembalikan ke saldo gudang ${warehouseName}.`,
+          text: `Transaction ${outgoingNumber} has been cancelled.`,
+          details: `Stock has been returned to ${warehouseName}.`,
         });
 
         if (itemData) {
@@ -475,7 +475,7 @@ export default function OutgoingPageClient({
         }
       }
     } catch {
-      setErrorMsg("Gagal membatalkan transaksi");
+      setErrorMsg("Failed to cancel transaction");
     } finally {
       setCancellingId(null);
     }
@@ -511,7 +511,7 @@ export default function OutgoingPageClient({
       {/* Selector Gudang Pengeluaran */}
       <div className="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-800">
-          <span>Lokasi Gudang:</span>
+          <span>Warehouse Location:</span>
         </div>
         <select
           value={selectedWarehouseId}
@@ -544,10 +544,10 @@ export default function OutgoingPageClient({
                   <ScanLine className="w-8 h-8 stroke-[1.8]" />
                 </div>
                 <h3 className="text-base font-bold text-white mb-1">
-                  Pemindai QR / Barcode Part
+                  Part QR / Barcode Scanner
                 </h3>
                 <p className="text-xs text-slate-400 max-w-xs mb-5 leading-relaxed">
-                  Arahkan kamera ke QR Code atau Barcode pada kemasan part untuk memeriksa stok dan mencatat pengeluaran.
+                  Point your camera at the QR code or barcode on the part packaging to check stock and record an issue.
                 </p>
                 <button
                   type="button"
@@ -555,7 +555,7 @@ export default function OutgoingPageClient({
                   className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>Aktifkan Kamera</span>
+                  <span>Enable Camera</span>
                 </button>
               </div>
             )}
@@ -564,8 +564,8 @@ export default function OutgoingPageClient({
             {starting && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/90 text-white p-4">
                 <Loader2 className="w-8 h-8 text-blue-500 animate-spin mb-3" />
-                <p className="text-sm font-semibold">Menghubungkan ke kamera...</p>
-                <p className="text-xs text-slate-400 mt-1">Mohon berikan izin jika diminta browser</p>
+                <p className="text-sm font-semibold">Connecting to camera...</p>
+                <p className="text-xs text-slate-400 mt-1">Please grant permission if prompted by your browser</p>
               </div>
             )}
 
@@ -574,7 +574,7 @@ export default function OutgoingPageClient({
               <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 bg-slate-950/70 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-white">
                 <div className="flex items-center gap-2 text-xs font-medium">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="hidden sm:inline">Kamera Aktif</span>
+                  <span className="hidden sm:inline">Camera Active</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -586,7 +586,7 @@ export default function OutgoingPageClient({
                     >
                       {cameras.map((c, i) => (
                         <option key={c.id} value={c.id}>
-                          {c.label || `Kamera ${i + 1}`}
+                          {c.label || `Camera ${i + 1}`}
                         </option>
                       ))}
                     </select>
@@ -613,7 +613,7 @@ export default function OutgoingPageClient({
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xs text-emerald-700 font-semibold">QR / Barcode Part Terdeteksi:</div>
+                  <div className="text-xs text-emerald-700 font-semibold">Part QR / Barcode Detected:</div>
                   <div className="text-base font-black text-emerald-900 font-mono tracking-wide">
                     {detectedCode}
                   </div>
@@ -625,11 +625,11 @@ export default function OutgoingPageClient({
                           Painting: {itemData.item.paintingCode}
                         </span>
                       )}
-                      <span>&bull; Sisa di {warehouseName}:{" "}
+                      <span>&bull; Balance in {warehouseName}:{" "}
                       <strong>{itemData.balancePkgQty} {itemData.item.packageUnit || "pail"}</strong></span>
                     </div>
                   ) : (
-                    <div className="text-[11px] text-emerald-600">Sedang memuat data stok part...</div>
+                    <div className="text-[11px] text-emerald-600">Loading part stock data...</div>
                   )}
                 </div>
               </div>
@@ -643,7 +643,7 @@ export default function OutgoingPageClient({
                   }}
                   className="text-emerald-700 hover:bg-emerald-100 text-xs font-semibold px-3 py-2 rounded-xl transition-colors cursor-pointer"
                 >
-                  Scan Ulang
+                  Scan Again
                 </button>
               </div>
             </div>
@@ -652,7 +652,7 @@ export default function OutgoingPageClient({
           {/* Divider */}
           <div className="flex items-center gap-3 text-xs text-slate-400 my-2">
             <span className="h-px flex-1 bg-slate-200" />
-            <span>atau periksa / masukkan kode part di bawah</span>
+            <span>or review / enter the part code below</span>
             <span className="h-px flex-1 bg-slate-200" />
           </div>
 
@@ -663,7 +663,7 @@ export default function OutgoingPageClient({
                 ref={inputRef}
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
-                placeholder="Contoh: SI115 atau scan barcode manual..."
+                placeholder="Example: SI115 or enter barcode manually..."
                 className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 placeholder:text-slate-400 font-medium"
               />
             </div>
@@ -677,7 +677,7 @@ export default function OutgoingPageClient({
               ) : (
                 <QrCode className="w-4 h-4" />
               )}
-              <span>Cari</span>
+              <span>Search</span>
             </button>
           </form>
 
@@ -718,14 +718,14 @@ export default function OutgoingPageClient({
                 </div>
                 <h3 className="text-base font-bold text-slate-900 mt-1.5">{itemData.item.name}</h3>
                 <div className="text-xs text-slate-500 mt-0.5">
-                  1 {itemData.item.packageUnit || "Kemasan"} = {itemData.item.packageSize} {itemData.item.unit || "kg"}
+                  1 {itemData.item.packageUnit || "Package"} = {itemData.item.packageSize} {itemData.item.unit || "kg"}
                 </div>
               </div>
 
               {/* STOK BADGE: HIJAU JIKA TERSEDIA, MERAH JIKA KOSONG */}
               {itemData.balancePkgQty > 0 ? (
                 <div className="text-right shrink-0 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2">
-                  <div className="text-[11px] text-emerald-700 font-medium">Stok Tersedia</div>
+                  <div className="text-[11px] text-emerald-700 font-medium">Available Stock</div>
                   <div className="text-xl font-black text-emerald-800 font-mono">
                     {itemData.balancePkgQty}
                     <span className="text-xs font-normal text-emerald-700 ml-1">
@@ -735,7 +735,7 @@ export default function OutgoingPageClient({
                 </div>
               ) : (
                 <div className="text-right shrink-0 bg-red-50 border border-red-200 rounded-xl px-4 py-2">
-                  <div className="text-[11px] text-red-700 font-bold uppercase tracking-wider">Stok Kosong</div>
+                  <div className="text-[11px] text-red-700 font-bold uppercase tracking-wider">Out of Stock</div>
                   <div className="text-xl font-black text-red-800 font-mono">
                     0
                     <span className="text-xs font-normal text-red-700 ml-1">
@@ -752,13 +752,13 @@ export default function OutgoingPageClient({
                 <div className="flex items-center gap-2 font-bold text-amber-900">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>
-                    Stok barang ini di <u>{warehouseName}</u> kosong (0 {itemData.item.packageUnit || "kemasan"}).
+                    Stock for this item in <u>{warehouseName}</u> is empty (0 {itemData.item.packageUnit || "packages"}).
                   </span>
                 </div>
                 {itemData.otherWarehouses && itemData.otherWarehouses.length > 0 ? (
                   <div className="pt-1 space-y-1.5">
                     <p className="text-slate-700 font-medium">
-                      Barang ini tersedia di gudang lain. Klik untuk langsung memindahkan lokasi pengeluaran:
+                      This item is available in other warehouses. Click to switch the outgoing location:
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {itemData.otherWarehouses.map((ow) => (
@@ -768,7 +768,7 @@ export default function OutgoingPageClient({
                           onClick={() => handleWarehouseChange(ow.warehouseId)}
                           className="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-400 font-bold rounded-lg shadow-2xs transition inline-flex items-center gap-2 cursor-pointer"
                         >
-                          <span>Pindah ke <strong>{ow.warehouseName}</strong>:</span>
+                          <span>Switch to <strong>{ow.warehouseName}</strong>:</span>
                           <span className="font-mono text-emerald-700 font-black">
                             {ow.balancePkgQty} {itemData.item.packageUnit || "pail"}
                           </span>
@@ -779,7 +779,7 @@ export default function OutgoingPageClient({
                   </div>
                 ) : (
                   <p className="text-slate-600">
-                    Tidak ada catatan stok untuk part ini di gudang manapun.
+                    No stock record found for this part in any warehouse.
                   </p>
                 )}
               </div>
@@ -788,7 +788,7 @@ export default function OutgoingPageClient({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Jumlah ({itemData.item.packageUnit || "Kemasan"})
+                  Quantity ({itemData.item.packageUnit || "Package"})
                 </label>
 
                 <div className="flex items-center gap-2">
@@ -831,7 +831,7 @@ export default function OutgoingPageClient({
                   </button>
 
                   <span className="text-xs font-semibold text-slate-600 ml-1">
-                    {itemData.item.packageUnit || "Kemasan"} (={" "}
+                    {itemData.item.packageUnit || "Package"} (={" "}
                     {(itemData.balancePkgQty <= 0 ? 0 : qty) * itemData.item.packageSize}{" "}
                     {itemData.item.unit || "kg"})
                   </span>
@@ -844,7 +844,7 @@ export default function OutgoingPageClient({
                   onClick={() => setItemData(null)}
                   className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-600 font-semibold text-xs transition cursor-pointer"
                 >
-                  Batal
+                  Cancel
                 </button>
                 <button
                   type="button"
@@ -854,7 +854,7 @@ export default function OutgoingPageClient({
                 >
                   <Plus className="w-4 h-4" />
                   <span>
-                    {itemData.balancePkgQty <= 0 ? "Stok Kosong" : "+ Tambah ke Keranjang"}
+                    {itemData.balancePkgQty <= 0 ? "Out of Stock" : "+ Add to Cart"}
                   </span>
                 </button>
               </div>
@@ -870,11 +870,11 @@ export default function OutgoingPageClient({
             <div className="flex items-center gap-2">
               <ShoppingCart className="w-5 h-5 text-orange-600" />
               <h3 className="font-bold text-slate-900 text-sm">
-                Keranjang Pengeluaran ({cart.length} Jenis Material)
+                Outgoing Cart ({cart.length} Material Types)
               </h3>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-semibold">
-              Belum masuk stok (Bisa diubah / dihapus)
+              Pending submission (Can be edited / removed)
             </span>
           </div>
 
@@ -884,10 +884,10 @@ export default function OutgoingPageClient({
                 <tr>
                   <th className="px-3 py-2.5">No</th>
                   <th className="px-3 py-2.5">Material</th>
-                  <th className="px-3 py-2.5 text-center">Stok Gudang</th>
-                  <th className="px-3 py-2.5 text-center">Qty Dikeluarkan</th>
-                  <th className="px-3 py-2.5 text-right">Satuan Dasar</th>
-                  <th className="px-3 py-2.5 text-center">Hapus</th>
+                  <th className="px-3 py-2.5 text-center">Warehouse Stock</th>
+                  <th className="px-3 py-2.5 text-center">Outgoing Qty</th>
+                  <th className="px-3 py-2.5 text-right">Base Unit</th>
+                  <th className="px-3 py-2.5 text-center">Remove</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -933,7 +933,7 @@ export default function OutgoingPageClient({
                         type="button"
                         onClick={() => handleRemoveFromCart(item.itemId)}
                         className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
-                        title="Hapus dari keranjang"
+                        title="Remove from cart"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -945,9 +945,9 @@ export default function OutgoingPageClient({
           </div>
 
           <div className="p-3 bg-slate-50 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-700">
-            <span>Total Pengeluaran:</span>
+            <span>Total Outgoing:</span>
             <span className="text-orange-700 font-mono text-sm font-bold">
-              {totalCartPackages} Kemasan ({cart.length} item material)
+              {totalCartPackages} Packages ({cart.length} material items)
             </span>
           </div>
 
@@ -962,12 +962,12 @@ export default function OutgoingPageClient({
               {submitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Menyimpan & Memotong Stok Gudang...</span>
+                  <span>Saving &amp; Deducting Warehouse Stock...</span>
                 </>
               ) : (
                 <>
                   <PackageMinus className="w-5 h-5" />
-                  <span>Simpan & Keluarkan {cart.length} Material Ini (Tercatat Per Baris)</span>
+                  <span>Save &amp; Issue {cart.length} Material(s) (Recorded Per Line)</span>
                   <ArrowRight className="w-5 h-5 ml-1" />
                 </>
               )}
@@ -981,7 +981,7 @@ export default function OutgoingPageClient({
         <Card bodyClassName="!p-4 bg-slate-50 border border-slate-200">
           <div className="flex items-center gap-2 mb-3 text-xs font-bold text-slate-700 uppercase tracking-wider">
             <Clock className="w-3.5 h-3.5 text-blue-600" />
-            <span>Baru Saja Dikeluarkan (Sesi Ini - Tersimpan di Database)</span>
+            <span>Recently Issued (This Session - Saved in Database)</span>
           </div>
 
           <div className="divide-y divide-slate-200 text-xs">
@@ -1003,7 +1003,7 @@ export default function OutgoingPageClient({
                     </span>
                     {tx.isCancelled && (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">
-                        DIBATALKAN (Stok Kembali)
+                        CANCELLED (Stock Returned)
                       </span>
                     )}
                   </div>
@@ -1030,14 +1030,14 @@ export default function OutgoingPageClient({
                       onClick={() => handleCancelOutgoing(tx.outgoingId, tx.outgoingNumber)}
                       disabled={cancellingId === tx.outgoingId}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 font-semibold text-xs transition cursor-pointer disabled:opacity-50 shadow-2xs"
-                      title="Batalkan transaksi ini jika salah scan"
+                      title="Cancel this transaction if scanned by mistake"
                     >
                       {cancellingId === tx.outgoingId ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <RotateCcw className="w-3.5 h-3.5" />
                       )}
-                      <span>Batalkan</span>
+                      <span>Cancel</span>
                     </button>
                   )}
                 </div>

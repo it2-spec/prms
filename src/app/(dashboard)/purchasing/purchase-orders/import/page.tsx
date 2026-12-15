@@ -217,7 +217,7 @@ export default function ImportBatchPOPage() {
         });
         const data = await res.json();
         if (!res.ok || data.error) {
-          throw new Error(data.error || "Gagal mengurai sebagian file Excel PO");
+          throw new Error(data.error || "Failed to parse some PO Excel files");
         }
 
         if (Array.isArray(data.failedFiles)) {
@@ -304,7 +304,7 @@ export default function ImportBatchPOPage() {
       });
       setExpandedPOs(initialExpand);
     } catch (err: any) {
-      setError(err?.message || "Terjadi kesalahan saat membaca file Excel.");
+      setError(err?.message || "An error occurred while reading the Excel files.");
     } finally {
       setLoading(false);
     }
@@ -412,13 +412,13 @@ export default function ImportBatchPOPage() {
 
     const readyPos = parsedData.pos.filter((p) => !p.isDuplicateInDb);
     if (readyPos.length === 0) {
-      setError("Semua PO dalam batch ini sudah ada di database (duplikat).");
+      setError("All POs in this batch already exist in the database (duplicates).");
       return;
     }
 
     if (undecidedCount > 0) {
       setError(
-        `Masih ada ${undecidedCount} barang unik yang belum dipetakan atau dikonfirmasi sebagai item baru.`,
+        `There are still ${undecidedCount} unique item(s) that have not been mapped or confirmed as new items.`,
       );
       return;
     }
@@ -487,7 +487,7 @@ export default function ImportBatchPOPage() {
 
         const data = await res.json();
         if (!res.ok || data.error) {
-          throw new Error(data.error || "Gagal menyimpan sebagian batch PO");
+          throw new Error(data.error || "Failed to save part of the PO batch");
         }
 
         createdPoCount += Number(data.createdPoCount || 0);
@@ -508,7 +508,7 @@ export default function ImportBatchPOPage() {
         priceChanges,
       });
     } catch (err: any) {
-      setError(err?.message || "Gagal menyimpan data PO ke database.");
+      setError(err?.message || "Failed to save PO data to database.");
     } finally {
       setSaving(false);
     }
@@ -517,8 +517,8 @@ export default function ImportBatchPOPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageTitle
-        title="Batch Import PO per Supplier (Excel)"
-        subtitle="Kunci Supplier Master, unggah banyak file PO sekaligus (1 file = 1 PO), lalu petakan barang ke Master Item atau ItemAlias"
+        title="Batch Import PO by Supplier (Excel)"
+        subtitle="Lock Master Supplier, upload multiple PO files at once (1 file = 1 PO), and map items to Master Items or ItemAliases"
         breadcrumb={["Purchase Orders", "Batch Import"]}
         action={
           <button
@@ -526,7 +526,7 @@ export default function ImportBatchPOPage() {
             onClick={() => router.push("/purchasing/purchase-orders")}
             className="btn btn-light text-xs gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> Kembali
+            <ArrowLeft className="w-4 h-4" /> Back
           </button>
         }
       />
@@ -541,10 +541,10 @@ export default function ImportBatchPOPage() {
                 <Building2 className="w-5 h-5 text-[#14213D] shrink-0 mt-0.5" />
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">
-                    1. Pilih & Kunci Supplier Master (Disarankan)
+                    1. Select &amp; Lock Master Supplier (Recommended)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Mencegah supplier double akibat perbedaan huruf kapital, titik (PT vs PT.), atau format template Excel tiap vendor.
+                    Prevents duplicate suppliers caused by capitalization differences, punctuation (PT vs PT.), or varying vendor Excel templates.
                   </p>
                 </div>
               </div>
@@ -555,7 +555,7 @@ export default function ImportBatchPOPage() {
                     htmlFor="locked-supplier"
                     className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    Supplier Master
+                    Master Supplier
                   </label>
                   <select
                     id="locked-supplier"
@@ -565,7 +565,7 @@ export default function ImportBatchPOPage() {
                     className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#14213D] focus:outline-none"
                   >
                     <option value="">
-                      Deteksi Otomatis dari Excel (Gunakan jika campuran berbagai supplier)
+                      Auto-Detect from Excel (Use for mixed suppliers)
                     </option>
                     {masterSuppliers.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -580,7 +580,7 @@ export default function ImportBatchPOPage() {
                     htmlFor="currency-override"
                     className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    Mata Uang PO
+                    PO Currency
                   </label>
                   <select
                     id="currency-override"
@@ -600,7 +600,7 @@ export default function ImportBatchPOPage() {
 
               {selectedSupplier && (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                  Semua file yang diunggah akan langsung terikat ke{" "}
+                  All uploaded files will be automatically linked to{" "}
                   <strong>{selectedSupplier.name}</strong> ({currencyOverride}).
                 </div>
               )}
@@ -613,10 +613,10 @@ export default function ImportBatchPOPage() {
               </div>
               <div className="max-w-md space-y-1">
                 <h3 className="text-base font-bold text-slate-800">
-                  2. Pilih File PO Excel (Bisa 50 - 100+ File Sekaligus)
+                  2. Select PO Excel Files (50 - 100+ Files at Once)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Sistem membaca bertahap per {PARSE_CHUNK_SIZE} file agar stabil dan tidak timeout.
+                  Files are parsed in batches of {PARSE_CHUNK_SIZE} to stay stable and avoid timeouts.
                 </p>
               </div>
 
@@ -635,10 +635,10 @@ export default function ImportBatchPOPage() {
                   <div className="flex justify-between text-xs font-semibold text-slate-700">
                     <span className="flex items-center gap-1.5">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97706]" />
-                      Memproses file Excel...
+                      Processing Excel files...
                     </span>
                     <span>
-                      {parseProgress.done} / {parseProgress.total} file
+                      {parseProgress.done} / {parseProgress.total} files
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
@@ -671,7 +671,7 @@ export default function ImportBatchPOPage() {
                   }`}
                 >
                   <Upload className="w-4 h-4 text-[#F59E0B]" />
-                  {loading ? "Sedang Membaca File..." : "Pilih Banyak File PO (.xlsx)"}
+                  {loading ? "Reading Files..." : "Select Multiple PO Files (.xlsx)"}
                 </label>
               </div>
             </div>
@@ -687,12 +687,12 @@ export default function ImportBatchPOPage() {
               <CheckCircle2 className="w-10 h-10" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-xl font-bold text-slate-900">Batch PO Berhasil Disimpan!</h3>
+              <h3 className="text-xl font-bold text-slate-900">PO Batch Saved Successfully!</h3>
               <p className="text-sm text-slate-600">
-                <strong>{commitResult.createdPoCount} PO</strong> disimpan berurutan kronologis,{" "}
-                <strong>{commitResult.createdItemCount} item baru</strong> dibuat,{" "}
-                <strong>{commitResult.savedAliasCount} alias barang</strong> tersimpan permanen, dan{" "}
-                <strong>{commitResult.priceChanges} pembaruan harga</strong> tercatat.
+                <strong>{commitResult.createdPoCount} POs</strong> saved in chronological order,{" "}
+                <strong>{commitResult.createdItemCount} new items</strong> created,{" "}
+                <strong>{commitResult.savedAliasCount} item aliases</strong> saved permanently, and{" "}
+                <strong>{commitResult.priceChanges} price updates</strong> recorded.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-3 pt-4">
@@ -707,21 +707,21 @@ export default function ImportBatchPOPage() {
                 }}
                 className="btn btn-light text-xs gap-1.5 cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4" /> Import Supplier / Batch Lain
+                <RefreshCw className="w-4 h-4" /> Import Another Supplier / Batch
               </button>
               <button
                 type="button"
                 onClick={() => router.push("/purchasing/purchase-orders/reconcile")}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
-                Lanjut ke Rekonsiliasi Incoming
+                Proceed to Incoming Reconciliation
               </button>
               <button
                 type="button"
                 onClick={() => router.push("/purchasing/purchase-orders")}
                 className="btn btn-primary text-xs cursor-pointer"
               >
-                Lihat Daftar PO
+                View PO List
               </button>
             </div>
           </div>
@@ -747,7 +747,7 @@ export default function ImportBatchPOPage() {
               <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  {parsedData.failedFiles.length} File Gagal Dibaca / Tidak Ada Data PO
+                  {parsedData.failedFiles.length} File{parsedData.failedFiles.length === 1 ? "" : "s"} Failed to Parse / No PO Data
                 </span>
               </div>
               <ul className="max-h-32 overflow-y-auto space-y-1 text-xs text-amber-800 list-disc pl-5">
@@ -765,7 +765,7 @@ export default function ImportBatchPOPage() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                 <Layers className="w-4 h-4 text-blue-600" />
-                <span>Total PO Terbaca</span>
+                <span>Total POs Parsed</span>
               </div>
               <p className="text-2xl font-bold text-slate-900 mt-2">{parsedData.summary.totalPOs}</p>
             </div>
@@ -773,7 +773,7 @@ export default function ImportBatchPOPage() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                 <Package className="w-4 h-4 text-emerald-600" />
-                <span>Total Baris Item</span>
+                <span>Total Item Rows</span>
               </div>
               <p className="text-2xl font-bold text-slate-900 mt-2">{parsedData.summary.totalItems}</p>
             </div>
@@ -781,7 +781,7 @@ export default function ImportBatchPOPage() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                 <Building2 className="w-4 h-4 text-purple-600" />
-                <span>Supplier Baru</span>
+                <span>New Suppliers</span>
               </div>
               <p className="text-2xl font-bold text-slate-900 mt-2">{parsedData.summary.totalNewSuppliers}</p>
             </div>
@@ -789,7 +789,7 @@ export default function ImportBatchPOPage() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                 <Package className="w-4 h-4 text-amber-600" />
-                <span>Barang Unik Baru</span>
+                <span>New Unique Items</span>
               </div>
               <p className="text-2xl font-bold text-slate-900 mt-2">{unmappedGroups.length}</p>
             </div>
@@ -797,7 +797,7 @@ export default function ImportBatchPOPage() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 text-red-500" />
-                <span>PO Duplikat (Skip)</span>
+                <span>Duplicate POs (Skipped)</span>
               </div>
               <p className="text-2xl font-bold text-slate-900 mt-2">{parsedData.summary.totalDuplicates}</p>
             </div>
@@ -808,10 +808,10 @@ export default function ImportBatchPOPage() {
             <Card bodyClassName="!p-0">
               <div className="border-b border-slate-200 bg-purple-50/60 px-5 py-4">
                 <h3 className="text-sm font-bold text-slate-900">
-                  Supplier Baru Terdeteksi ({Object.keys(supplierEdits).length})
+                  New Suppliers Detected ({Object.keys(supplierEdits).length})
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Kode supplier dibuat otomatis agar rapi (misal Shinanoa, Yahata, MCI, DNT). Anda dapat mengedit Kode dan Nama Standar sebelum disimpan.
+                  Supplier codes are auto-generated cleanly (e.g. Shinanoa, Yahata, MCI, DNT). You can edit the Code and Standard Name before saving.
                 </p>
               </div>
               <div className="divide-y divide-slate-100">
@@ -822,7 +822,7 @@ export default function ImportBatchPOPage() {
                   >
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-600 mb-1">
-                        Kode Supplier *
+                        Supplier Code *
                       </label>
                       <input
                         type="text"
@@ -838,7 +838,7 @@ export default function ImportBatchPOPage() {
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[10px] font-semibold text-slate-600 mb-1">
-                        Nama Standar Supplier *
+                        Standard Supplier Name *
                       </label>
                       <input
                         type="text"
@@ -864,10 +864,10 @@ export default function ImportBatchPOPage() {
               <div className="flex flex-col gap-3 border-b border-slate-200 bg-blue-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Departemen Tujuan PO Belum Terisi / Tidak Dikenal ({posNeedingDept.length} PO)
+                    Missing / Unrecognized PO Destination Department ({posNeedingDept.length} POs)
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Pilih salah satu dari 10 departemen standar atau masukkan manual agar analitik belanja per departemen akurat.
+                    Select one of the 10 standard departments or enter manually to keep department spend analytics accurate.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -886,7 +886,7 @@ export default function ImportBatchPOPage() {
                     }}
                     className="cursor-pointer rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
                   >
-                    <option value="">Terapkan cepat ke semua yang kosong...</option>
+                    <option value="">Quick apply to all empty...</option>
                     {masterDepts.map((d) => (
                       <option key={d.id} value={d.name}>
                         [{d.code}] {d.name}
@@ -937,13 +937,13 @@ export default function ImportBatchPOPage() {
                           }}
                           className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
                         >
-                          <option value="">-- Pilih Departemen --</option>
+                          <option value="">-- Select Department --</option>
                           {masterDepts.map((d) => (
                             <option key={d.id} value={d.name}>
                               [{d.code}] {d.name}
                             </option>
                           ))}
-                          <option value="__CUSTOM__">Input Manual Lainnya...</option>
+                          <option value="__CUSTOM__">Other Manual Entry...</option>
                         </select>
 
                         {isCustom && (
@@ -956,7 +956,7 @@ export default function ImportBatchPOPage() {
                                 [po.poNumber]: e.target.value,
                               }))
                             }
-                            placeholder="Nama departemen..."
+                            placeholder="Department name..."
                             className="w-full rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                           />
                         )}
@@ -974,10 +974,10 @@ export default function ImportBatchPOPage() {
               <div className="flex flex-col gap-3 border-b border-slate-200 bg-amber-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Pemetaan Nama Barang Unik ({unmappedGroups.length} nama belum dikenal)
+                    Unique Item Name Mapping ({unmappedGroups.length} unrecognized names)
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Sambungkan ke Master Item (tersimpan ke ItemAlias agar batch berikutnya otomatis cocok) atau konfirmasi buat Master Item baru.
+                    Link to a Master Item (saved to ItemAlias so future batches auto-match) or confirm creating a new Master Item.
                   </p>
                 </div>
                 {undecidedCount > 0 && (
@@ -986,7 +986,7 @@ export default function ImportBatchPOPage() {
                     onClick={handleConfirmAllRemainingAsNew}
                     className="shrink-0 cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
                   >
-                    Tandai Semua Sisa Sebagai Item Baru ({undecidedCount})
+                    Mark All Remaining as New Items ({undecidedCount})
                   </button>
                 )}
               </div>
@@ -1026,13 +1026,13 @@ export default function ImportBatchPOPage() {
                               {group.rawDescription}
                             </span>
                             {isDone ? (
-                              <Badge color="green">Siap</Badge>
+                              <Badge color="green">Ready</Badge>
                             ) : (
-                              <Badge color="amber">Perlu Dipilih</Badge>
+                              <Badge color="amber">Action Required</Badge>
                             )}
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            Muncul di {group.poNumbers.length} PO ({group.poNumbers.slice(0, 3).join(", ")}
+                            Appears in {group.poNumbers.length} POs ({group.poNumbers.slice(0, 3).join(", ")}
                             {group.poNumbers.length > 3 ? ", ..." : ""})
                             {group.partNo ? ` | Part No: ${group.partNo}` : ""}
                           </p>
@@ -1049,7 +1049,7 @@ export default function ImportBatchPOPage() {
                             }`}
                           >
                             <Link2 className="w-3.5 h-3.5" />
-                            Sambungkan ke Master
+                            Link to Master
                           </button>
                           <button
                             type="button"
@@ -1061,7 +1061,7 @@ export default function ImportBatchPOPage() {
                             }`}
                           >
                             <PlusCircle className="w-3.5 h-3.5" />
-                            Buat Item Baru
+                            Create New Item
                           </button>
                         </div>
                       </div>
@@ -1079,7 +1079,7 @@ export default function ImportBatchPOPage() {
                                   [group.key]: e.target.value,
                                 }))
                               }
-                              placeholder="Filter daftar Master Item..."
+                              placeholder="Filter Master Items..."
                               className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs"
                             />
                           </div>
@@ -1094,7 +1094,7 @@ export default function ImportBatchPOPage() {
                               }
                               className="w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
                             >
-                              <option value="">-- Pilih Master Item Tujuan --</option>
+                              <option value="">-- Select Target Master Item --</option>
                               {filteredOptions.map((m) => (
                                 <option key={m.id} value={m.id}>
                                   [{m.code}] {m.name} {m.unit ? `(${m.unit})` : ""}
@@ -1109,7 +1109,7 @@ export default function ImportBatchPOPage() {
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 bg-amber-50/50 p-3 rounded-lg border border-amber-200">
                           <div>
                             <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                              Kode Barang (opsional / auto)
+                              Item Code (optional / auto)
                             </label>
                             <input
                               type="text"
@@ -1117,13 +1117,13 @@ export default function ImportBatchPOPage() {
                               onChange={(e) =>
                                 updateDecision(group.key, { newCode: e.target.value })
                               }
-                              placeholder="Misal: CHM-001"
+                              placeholder="e.g. CHM-001"
                               className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                           <div className="sm:col-span-2">
                             <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                              Nama Standar Master Item *
+                              Standard Master Item Name *
                             </label>
                             <input
                               type="text"
@@ -1147,10 +1147,10 @@ export default function ImportBatchPOPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold text-slate-900">
-                Preview PO (Diurutkan Kronologis Tanggal PO)
+                PO Preview (Sorted Chronologically by PO Date)
               </h3>
               <span className="text-xs text-slate-500">
-                {files.length} file dipilih
+                {files.length} {files.length === 1 ? "file" : "files"} selected
               </span>
             </div>
 
@@ -1169,17 +1169,17 @@ export default function ImportBatchPOPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-slate-900 text-sm sm:text-base">{po.poNumber}</span>
                       {po.isDuplicateInDb ? (
-                        <Badge color="red">PO Duplikat (Akan Dilewati)</Badge>
+                        <Badge color="red">Duplicate PO (Will Skip)</Badge>
                       ) : (
-                        <Badge color="green">Siap Import</Badge>
+                        <Badge color="green">Ready to Import</Badge>
                       )}
                       {po.supplierStatus === "NEW_AUTO_CREATE" ? (
-                        <Badge color="purple">Supplier Baru: {po.suggestedSupplierName}</Badge>
+                        <Badge color="purple">New Supplier: {po.suggestedSupplierName}</Badge>
                       ) : (
                         <Badge color="slate">Supplier: {po.supplierName}</Badge>
                       )}
                       <Badge color="indigo">{po.currency || "IDR"}</Badge>
-                      {po.poDate && <Badge color="blue">Tgl PO: {po.poDate}</Badge>}
+                      {po.poDate && <Badge color="blue">PO Date: {po.poDate}</Badge>}
                       {po.warehouseName && <Badge color="amber">Warehouse: {po.warehouseName}</Badge>}
                       {po.sourceFile && (
                         <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">
@@ -1213,11 +1213,11 @@ export default function ImportBatchPOPage() {
                         <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold">
                           <tr>
                             <th className="px-3 py-2">No</th>
-                            <th className="px-3 py-2">Teks Barang di Excel</th>
-                            <th className="px-3 py-2">Status Mapping</th>
+                            <th className="px-3 py-2">Excel Item Text</th>
+                            <th className="px-3 py-2">Mapping Status</th>
                             <th className="px-3 py-2 text-right">Qty</th>
-                            <th className="px-3 py-2">Satuan</th>
-                            <th className="px-3 py-2 text-right">Harga Satuan</th>
+                            <th className="px-3 py-2">Unit</th>
+                            <th className="px-3 py-2 text-right">Unit Price</th>
                             <th className="px-3 py-2 text-right">Subtotal</th>
                           </tr>
                         </thead>
@@ -1242,15 +1242,15 @@ export default function ImportBatchPOPage() {
                                 </td>
                                 <td className="px-3 py-2">
                                   {it.itemStatus === "EXISTING" ? (
-                                    <Badge color="green">Cocok Master / Alias</Badge>
+                                    <Badge color="green">Matched Master / Alias</Badge>
                                   ) : decision?.mode === "LINK" && decision.targetItemId ? (
                                     <Badge color="blue">
-                                      <Check className="w-3 h-3 mr-1" /> Alias ke Master
+                                      <Check className="w-3 h-3 mr-1" /> Alias to Master
                                     </Badge>
                                   ) : decision?.mode === "NEW" ? (
-                                    <Badge color="purple">Item Baru: {decision.newName}</Badge>
+                                    <Badge color="purple">New Item: {decision.newName}</Badge>
                                   ) : (
-                                    <Badge color="amber">Perlu Mapping</Badge>
+                                    <Badge color="amber">Needs Mapping</Badge>
                                   )}
                                 </td>
                                 <td className="px-3 py-2 text-right font-bold text-slate-900">
@@ -1280,9 +1280,9 @@ export default function ImportBatchPOPage() {
             {saving && commitProgress.total > 0 && (
               <div className="space-y-1">
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>Menyimpan PO secara kronologis...</span>
+                  <span>Saving POs chronologically...</span>
                   <span>
-                    {commitProgress.done} / {commitProgress.total} PO
+                    {commitProgress.done} / {commitProgress.total} POs
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
@@ -1310,13 +1310,13 @@ export default function ImportBatchPOPage() {
                 className="btn btn-light text-xs cursor-pointer"
                 disabled={saving}
               >
-                Batal & Upload Ulang
+                Cancel &amp; Re-upload
               </button>
 
               <div className="flex items-center gap-3">
                 {undecidedCount > 0 && (
                   <span className="text-xs font-semibold text-amber-700">
-                    Selesaikan mapping {undecidedCount} barang unik di atas sebelum simpan
+                    Complete mapping for {undecidedCount} unique item(s) above before saving
                   </span>
                 )}
                 <button
@@ -1331,8 +1331,8 @@ export default function ImportBatchPOPage() {
                 >
                   <Save className="w-4 h-4 text-[#F59E0B]" />
                   {saving
-                    ? "Menyimpan Batch PO..."
-                    : `Simpan & Import ${parsedData.summary.totalPOs - parsedData.summary.totalDuplicates} PO`}
+                    ? "Saving PO Batch..."
+                    : `Save & Import ${parsedData.summary.totalPOs - parsedData.summary.totalDuplicates} POs`}
                 </button>
               </div>
             </div>

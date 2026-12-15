@@ -79,18 +79,18 @@ export default function ReconcilePaintingPage() {
     setDownloadingTemplate(true);
     try {
       const res = await fetch("/api/master/items/reconcile-painting/template");
-      if (!res.ok) throw new Error("Gagal mengunduh template Excel");
+      if (!res.ok) throw new Error("Failed to download Excel template");
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "Template_Rekonsiliasi_Kode_Painting.xlsx";
+      a.download = "Painting_Code_Reconciliation_Template.xlsx";
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (e: any) {
-      alert(e.message || "Gagal mengunduh template");
+      alert(e.message || "Failed to download template");
     } finally {
       setDownloadingTemplate(false);
     }
@@ -127,13 +127,13 @@ export default function ReconcilePaintingPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal memproses file Excel");
+      if (!res.ok) throw new Error(data.error || "Failed to process Excel file");
 
       setPreviewData(data);
       setRows(data.results || []);
       setAllMasterItems(data.allMasterItems || []);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat memproses file");
+      setError(err.message || "An error occurred while processing the file");
       setFile(null);
     } finally {
       setLoading(false);
@@ -197,13 +197,13 @@ export default function ReconcilePaintingPage() {
       }));
 
     if (validPairs.length === 0) {
-      alert("Tidak ada item yang dipasangkan untuk disimpan.");
+      alert("No paired items to save.");
       return;
     }
 
     if (
       !confirm(
-        `Terapkan ${validPairs.length} kode painting ke Master Item? Kode ini akan langsung tersimpan di database.`
+        `Apply ${validPairs.length} painting code(s) to Master Items? These codes will be saved directly to the database.`
       )
     ) {
       return;
@@ -220,11 +220,11 @@ export default function ReconcilePaintingPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal menyimpan pemetaan kode painting");
+      if (!res.ok) throw new Error(data.error || "Failed to save painting code mappings");
 
-      setSuccessMsg(data.message || `Berhasil memperbarui ${data.updatedCount} kode item painting!`);
+      setSuccessMsg(data.message || `Successfully updated ${data.updatedCount} painting item code(s)!`);
     } catch (err: any) {
-      setError(err.message || "Gagal menyimpan data ke server");
+      setError(err.message || "Failed to save data to server");
     } finally {
       setCommitLoading(false);
     }
@@ -270,9 +270,9 @@ export default function ReconcilePaintingPage() {
     <div className="space-y-4 max-w-7xl mx-auto pb-16">
       {/* Header */}
       <PageTitle
-        title="Rekonsiliasi Kode Item Painting"
-        subtitle="Cocokkan format kode & nama part dari Departemen Painting dengan Master Item PRMS menggunakan Fuzzy Matching"
-        breadcrumb={["Master Data", "Item", "Rekonsiliasi Painting"]}
+        title="Painting Item Code Reconciliation"
+        subtitle="Match part codes & names from the Painting Department with VELTO Master Items using Fuzzy Matching"
+        breadcrumb={["Master Data", "Items", "Painting Reconciliation"]}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -282,14 +282,14 @@ export default function ReconcilePaintingPage() {
               className="gap-2 text-xs border-teal-300 text-teal-800 bg-teal-50 hover:bg-teal-100 font-semibold"
             >
               <Download className="w-4 h-4 text-teal-600" />
-              {downloadingTemplate ? "Mengunduh..." : "Download Template Excel"}
+              {downloadingTemplate ? "Downloading..." : "Download Excel Template"}
             </Button>
             <Button
               variant="secondary"
               onClick={() => router.push("/purchasing/items")}
               className="gap-2 text-xs"
             >
-              <ArrowLeft className="w-4 h-4" /> Kembali ke Master Item
+              <ArrowLeft className="w-4 h-4" /> Back to Master Items
             </Button>
           </div>
         }
@@ -311,7 +311,7 @@ export default function ReconcilePaintingPage() {
               <Check className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-bold text-emerald-900">Pembaruan Selesai!</div>
+              <div className="font-bold text-emerald-900">Update Complete!</div>
               <div className="text-emerald-700 text-xs mt-0.5">{successMsg}</div>
             </div>
           </div>
@@ -320,7 +320,7 @@ export default function ReconcilePaintingPage() {
             onClick={() => router.push("/purchasing/items")}
             className="text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
           >
-            Lihat di Master Item &rarr;
+            View in Master Items &rarr;
           </Button>
         </div>
       )}
@@ -334,10 +334,10 @@ export default function ReconcilePaintingPage() {
             </div>
 
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Upload Berkas Excel Painting</h3>
+              <h3 className="text-lg font-bold text-slate-900">Upload Painting Excel File</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Unggah daftar master atau laporan part dari Departemen Painting (.xlsx / .xls).
-                Sistem akan secara otomatis mendeteksi kolom <strong>Kode Painting</strong> dan <strong>Nama Barang</strong>.
+                Upload the master list or part report from the Painting Department (.xlsx / .xls).
+                The system will automatically detect the <strong>Painting Code</strong> and <strong>Item Name</strong> columns.
               </p>
             </div>
 
@@ -348,9 +348,9 @@ export default function ReconcilePaintingPage() {
               <Upload className="w-8 h-8 text-slate-400 mx-auto" />
               <div>
                 <p className="text-sm font-semibold text-slate-700">
-                  Klik di sini untuk memilih berkas Excel
+                  Click here to select an Excel file
                 </p>
-                <p className="text-xs text-slate-400 mt-0.5">Format .xlsx atau .xls</p>
+                <p className="text-xs text-slate-400 mt-0.5">Format .xlsx or .xls</p>
               </div>
               <input
                 ref={fileInputRef}
@@ -361,12 +361,12 @@ export default function ReconcilePaintingPage() {
               />
             </div>
 
-            {/* Panduan Visual Format Tabel Excel yang Dibutuhkan */}
+            {/* Required Excel Table Format Visual Guide */}
             <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 text-left space-y-3">
               <div className="flex items-center justify-between">
                 <div className="font-bold text-xs text-teal-950 flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-teal-600" />
-                  <span>Format Kolom Excel yang Dibutuhkan:</span>
+                  <span>Required Excel Column Format:</span>
                 </div>
                 <button
                   type="button"
@@ -382,16 +382,16 @@ export default function ReconcilePaintingPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-teal-700 text-white font-semibold text-[11px]">
                     <tr>
-                      <th className="px-3 py-2 text-center whitespace-nowrap">Kolom A (Wajib)</th>
-                      <th className="px-3 py-2 whitespace-nowrap">Kolom B (Wajib)</th>
-                      <th className="px-3 py-2 text-center whitespace-nowrap">Kolom C (Opsional)</th>
-                      <th className="px-3 py-2 whitespace-nowrap">Kolom D (Opsional)</th>
+                      <th className="px-3 py-2 text-center whitespace-nowrap">Column A (Required)</th>
+                      <th className="px-3 py-2 whitespace-nowrap">Column B (Required)</th>
+                      <th className="px-3 py-2 text-center whitespace-nowrap">Column C (Optional)</th>
+                      <th className="px-3 py-2 whitespace-nowrap">Column D (Optional)</th>
                     </tr>
                     <tr className="bg-teal-800/90 text-teal-100 text-[10px]">
-                      <th className="px-3 py-1 text-center font-mono">Kode Painting (Gudang)</th>
-                      <th className="px-3 py-1">Nama Barang Painting</th>
-                      <th className="px-3 py-1 text-center">Kemasan</th>
-                      <th className="px-3 py-1">Keterangan / Lokasi</th>
+                      <th className="px-3 py-1 text-center font-mono">Painting Code (Warehouse)</th>
+                      <th className="px-3 py-1">Painting Item Name</th>
+                      <th className="px-3 py-1 text-center">Packaging</th>
+                      <th className="px-3 py-1">Notes / Location</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
@@ -405,7 +405,7 @@ export default function ReconcilePaintingPage() {
                       <td className="px-3 py-2 text-center font-bold text-teal-700">PTG-THIN-WASH</td>
                       <td className="px-3 py-2 font-sans text-slate-800">Washing Thinner PP</td>
                       <td className="px-3 py-2 text-center text-slate-500 font-sans">Pail 15 kg</td>
-                      <td className="px-3 py-2 text-slate-400 font-sans text-[10px]">Area Cuci Jig</td>
+                      <td className="px-3 py-2 text-slate-400 font-sans text-[10px]">Jig Washing Area</td>
                     </tr>
                   </tbody>
                 </table>
@@ -413,7 +413,7 @@ export default function ReconcilePaintingPage() {
 
               <div className="text-[11px] text-slate-600 space-y-1">
                 <p>
-                  💡 <strong>Catatan:</strong> Di dalam berkas template yang Anda unduh, lembar kedua (<strong>Referensi Master Item PRMS</strong>) sudah terisi otomatis dengan seluruh daftar part Master Item PRMS saat ini untuk mempermudah pengecekan Anda.
+                  💡 <strong>Note:</strong> Inside the downloaded template file, the second sheet (<strong>VELTO Master Item Reference</strong>) is pre-filled with the full list of current VELTO Master Item parts for easy verification.
                 </p>
               </div>
             </div>
@@ -421,12 +421,12 @@ export default function ReconcilePaintingPage() {
             <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 text-left text-xs text-blue-900 space-y-1.5 leading-relaxed">
               <div className="font-bold flex items-center gap-1.5 text-blue-950">
                 <Sparkles className="w-4 h-4 text-blue-600" />
-                Cara Kerja Smart Fuzzy Matching:
+                How Smart Fuzzy Matching Works:
               </div>
               <ul className="list-disc list-inside space-y-1 text-blue-800 text-[11px]">
-                <li>Pencocokan nama part toleran terhadap perbedaan spasi, urutan kata, dan tanda baca.</li>
-                <li>Mendeteksi kesamaan kode SKU dan mencegah pencocokan warna/nomor seri yang bertentangan.</li>
-                <li>Setiap baris dilengkapi skor kecocokan (%) dan pemilih manual untuk verifikasi.</li>
+                <li>Part name matching tolerates differences in spacing, word order, and punctuation.</li>
+                <li>Detects SKU code similarity and prevents matching conflicting colors or serial numbers.</li>
+                <li>Each row includes a match score (%) and a manual picker for verification.</li>
               </ul>
             </div>
           </div>
@@ -444,7 +444,7 @@ export default function ReconcilePaintingPage() {
               </div>
               <div>
                 <div className="text-2xl font-black text-slate-900">{rows.length}</div>
-                <div className="text-xs text-slate-500 font-medium">Total Item Painting</div>
+                <div className="text-xs text-slate-500 font-medium">Total Painting Items</div>
               </div>
             </div>
 
@@ -454,7 +454,7 @@ export default function ReconcilePaintingPage() {
               </div>
               <div>
                 <div className="text-2xl font-black text-emerald-700">{matchedCount}</div>
-                <div className="text-xs text-slate-500 font-medium">Cocok Otomatis</div>
+                <div className="text-xs text-slate-500 font-medium">Auto-Matched</div>
               </div>
             </div>
 
@@ -464,7 +464,7 @@ export default function ReconcilePaintingPage() {
               </div>
               <div>
                 <div className="text-2xl font-black text-amber-700">{reviewCount}</div>
-                <div className="text-xs text-slate-500 font-medium">Perlu Ditinjau</div>
+                <div className="text-xs text-slate-500 font-medium">Needs Review</div>
               </div>
             </div>
 
@@ -474,7 +474,7 @@ export default function ReconcilePaintingPage() {
               </div>
               <div>
                 <div className="text-2xl font-black text-rose-700">{unmatchedCount}</div>
-                <div className="text-xs text-slate-500 font-medium">Belum Terhubung</div>
+                <div className="text-xs text-slate-500 font-medium">Unmatched</div>
               </div>
             </div>
           </div>
@@ -492,7 +492,7 @@ export default function ReconcilePaintingPage() {
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                Semua ({rows.length})
+                All ({rows.length})
               </button>
               <button
                 type="button"
@@ -503,7 +503,7 @@ export default function ReconcilePaintingPage() {
                     : "bg-amber-50 text-amber-700 hover:bg-amber-100"
                 }`}
               >
-                Perlu Ditinjau ({reviewCount})
+                Needs Review ({reviewCount})
               </button>
               <button
                 type="button"
@@ -514,7 +514,7 @@ export default function ReconcilePaintingPage() {
                     : "bg-rose-50 text-rose-700 hover:bg-rose-100"
                 }`}
               >
-                Belum Terhubung ({unmatchedCount})
+                Unmatched ({unmatchedCount})
               </button>
               <button
                 type="button"
@@ -525,7 +525,7 @@ export default function ReconcilePaintingPage() {
                     : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                 }`}
               >
-                Sudah Cocok ({matchedCount})
+                Matched ({matchedCount})
               </button>
             </div>
 
@@ -537,7 +537,7 @@ export default function ReconcilePaintingPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari kode atau nama..."
+                  placeholder="Search code or name..."
                   className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
@@ -550,9 +550,9 @@ export default function ReconcilePaintingPage() {
                   setFile(null);
                 }}
                 className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                title="Unggah file lain"
+                title="Upload another file"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Ganti File
+                <RefreshCw className="w-3.5 h-3.5" /> Change File
               </button>
             </div>
           </div>
@@ -564,17 +564,17 @@ export default function ReconcilePaintingPage() {
                 <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3 w-12 text-center">No</th>
-                    <th className="px-4 py-3 w-1/3">Item Departemen Painting (Excel)</th>
-                    <th className="px-4 py-3 w-1/3">Target Master Item PRMS (Purchasing)</th>
-                    <th className="px-4 py-3 text-center">Skor & Tipe Kecocokan</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
+                    <th className="px-4 py-3 w-1/3">Painting Department Item (Excel)</th>
+                    <th className="px-4 py-3 w-1/3">Target VELTO Master Item (Purchasing)</th>
+                    <th className="px-4 py-3 text-center">Match Score & Type</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredRows.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
-                        Tidak ada data item yang sesuai dengan filter.
+                        No items match the current filter.
                       </td>
                     </tr>
                   ) : (
@@ -598,7 +598,7 @@ export default function ReconcilePaintingPage() {
                         <td className="px-4 py-3 space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded text-[11px]">
-                              {r.paintingCode || "(Tanpa Kode)"}
+                              {r.paintingCode || "(No Code)"}
                             </span>
                             {r.paintingUnit && (
                               <span className="text-[10px] text-slate-400">
@@ -611,7 +611,7 @@ export default function ReconcilePaintingPage() {
                           </div>
                         </td>
 
-                        {/* Target Master Item PRMS */}
+                        {/* Target VELTO Master Item */}
                         <td className="px-4 py-3">
                           {r.matchedItem ? (
                             <div className="space-y-1">
@@ -621,7 +621,7 @@ export default function ReconcilePaintingPage() {
                                 </span>
                                 {r.matchedItem.currentPaintingCode && (
                                   <span className="text-[10px] text-slate-500">
-                                    Painting saat ini: <strong>{r.matchedItem.currentPaintingCode}</strong>
+                                    Current Painting Code: <strong>{r.matchedItem.currentPaintingCode}</strong>
                                   </span>
                                 )}
                               </div>
@@ -632,18 +632,18 @@ export default function ReconcilePaintingPage() {
                           ) : (
                             <div className="flex items-center gap-2 text-rose-600 bg-rose-50/80 px-3 py-2 rounded-lg border border-rose-200/70">
                               <XCircle className="w-4 h-4 shrink-0" />
-                              <span className="font-medium text-xs">Belum ada item yang cocok</span>
+                              <span className="font-medium text-xs">No matching item yet</span>
                             </div>
                           )}
                         </td>
 
-                        {/* Skor & Tipe Kecocokan */}
+                        {/* Match Score & Type */}
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           {r.matchType === "EXACT_CODE" && (
-                            <Badge color="green">KODE COCOK 100%</Badge>
+                            <Badge color="green">EXACT CODE 100%</Badge>
                           )}
                           {r.matchType === "EXACT_NAME" && (
-                            <Badge color="green">NAMA PERSIS 100%</Badge>
+                            <Badge color="green">EXACT NAME 100%</Badge>
                           )}
                           {r.matchType === "FUZZY_HIGH" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -657,18 +657,18 @@ export default function ReconcilePaintingPage() {
                           )}
                           {r.matchType === "NONE" && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500">
-                              Tidak Ada Kecocokan
+                              No Match
                             </span>
                           )}
 
                           {r.isManualOverride && (
                             <div className="text-[10px] text-blue-600 font-semibold mt-1">
-                              (Pilihan Manual)
+                              (Manual Selection)
                             </div>
                           )}
                         </td>
 
-                        {/* Aksi Baris */}
+                        {/* Row Actions */}
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
@@ -679,7 +679,7 @@ export default function ReconcilePaintingPage() {
                               }}
                               className="px-2.5 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer"
                             >
-                              {r.matchedItem ? "Ganti" : "Pilih Item"}
+                              {r.matchedItem ? "Change" : "Select Item"}
                             </button>
 
                             {r.matchedItem && (
@@ -687,7 +687,7 @@ export default function ReconcilePaintingPage() {
                                 type="button"
                                 onClick={() => handleUnlinkItem(r.rowIndex)}
                                 className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                title="Lepas pasangan"
+                                title="Unlink match"
                               >
                                 <X className="w-4 h-4" />
                               </button>
@@ -704,9 +704,9 @@ export default function ReconcilePaintingPage() {
             {/* Table Footer Toolbar */}
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="text-xs text-slate-600">
-                Menampilkan <strong>{filteredRows.length}</strong> dari <strong>{rows.length}</strong> item painting.
+                Showing <strong>{filteredRows.length}</strong> of <strong>{rows.length}</strong> painting items.
                 <span className="ml-2 text-emerald-700 font-semibold">
-                  ({matchedCount} siap diterapkan)
+                  ({matchedCount} ready to apply)
                 </span>
               </div>
 
@@ -719,12 +719,12 @@ export default function ReconcilePaintingPage() {
                 {commitLoading ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    Menyimpan ke Master Item...
+                    Saving to Master Items...
                   </>
                 ) : (
                   <>
                     <CheckCheck className="w-4 h-4" />
-                    Terapkan {matchedCount} Kode Painting ke Master Item
+                    Apply {matchedCount} Painting Code(s) to Master Items
                   </>
                 )}
               </Button>
@@ -733,7 +733,7 @@ export default function ReconcilePaintingPage() {
         </div>
       )}
 
-      {/* ── MODAL PEMILIH MASTER ITEM SECARA MANUAL ────────────────────────── */}
+      {/* ── MANUAL MASTER ITEM PICKER MODAL ────────────────────────── */}
       {pickerRowIndex !== null && pickerTargetRow && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-150">
@@ -741,10 +741,10 @@ export default function ReconcilePaintingPage() {
             <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Pilih Master Item PRMS
+                  Select VELTO Master Item
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Untuk part painting: <strong>{pickerTargetRow.paintingName}</strong> ({pickerTargetRow.paintingCode})
+                  For painting part: <strong>{pickerTargetRow.paintingName}</strong> ({pickerTargetRow.paintingCode})
                 </p>
               </div>
               <button
@@ -764,7 +764,7 @@ export default function ReconcilePaintingPage() {
                   type="text"
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="Ketik kode atau nama master item..."
+                  placeholder="Type master item code or name..."
                   className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   autoFocus
                 />
@@ -775,7 +775,7 @@ export default function ReconcilePaintingPage() {
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2">
               {filteredPickerItems.length === 0 ? (
                 <div className="py-8 text-center text-slate-400 text-xs">
-                  Tidak ada master item yang cocok dengan pencarian.
+                  No master items match your search.
                 </div>
               ) : (
                 filteredPickerItems.map((item) => (
@@ -804,7 +804,7 @@ export default function ReconcilePaintingPage() {
                       variant="secondary"
                       className="text-xs group-hover:bg-blue-600 group-hover:text-white shrink-0"
                     >
-                      Pilih
+                      Select
                     </Button>
                   </div>
                 ))
@@ -818,7 +818,7 @@ export default function ReconcilePaintingPage() {
                 onClick={() => setPickerRowIndex(null)}
                 className="text-xs"
               >
-                Batal
+                Cancel
               </Button>
             </div>
           </div>

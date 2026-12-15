@@ -11,7 +11,7 @@ export async function cancelDelivery(
   try {
     const { user, dbUser } = await getSessionUser();
     if (!user || user.role !== "SUPPLIER" || !dbUser?.supplierId) {
-      return { error: "Unauthorized: Hanya supplier yang dapat membatalkan delivery." };
+      return { error: "Unauthorized: Only suppliers can cancel a delivery." };
     }
 
     const delivery = await prisma.delivery.findUnique({
@@ -28,22 +28,22 @@ export async function cancelDelivery(
     });
 
     if (!delivery) {
-      return { error: "Delivery tidak ditemukan." };
+      return { error: "Delivery not found." };
     }
 
     if (delivery.supplierId !== dbUser.supplierId) {
-      return { error: "Anda tidak berhak membatalkan surat jalan milik supplier lain." };
+      return { error: "You are not authorized to cancel another supplier's delivery note." };
     }
 
     if (delivery.status === "CANCELLED") {
-      return { error: "Surat jalan ini sudah dibatalkan sebelumnya." };
+      return { error: "This delivery note has already been cancelled." };
     }
 
-    // Hanya bisa dibatalkan jika statusnya baru dibuat (CREATED) dan belum pernah diterima (receivings kosong)
+    // Can only be cancelled if status is CREATED and no warehouse receiving records exist yet
     if (delivery.status !== "CREATED" || delivery.receivings.length > 0) {
       return {
         error:
-          "Surat jalan tidak dapat dibatalkan karena sudah dalam proses penerimaan atau telah diterima oleh gudang.",
+          "Delivery note cannot be cancelled because it is already in receiving or has been received by the warehouse.",
       };
     }
 
@@ -111,7 +111,7 @@ export async function cancelDelivery(
       "CANCEL_DELIVERY",
       "Delivery",
       delivery.deliveryNumber,
-      `Delivery ${delivery.deliveryNumber} (Surat Jalan: ${delivery.suratJalan}) dibatalkan oleh supplier. Qty PO dikembalikan.`,
+      `Delivery ${delivery.deliveryNumber} (Delivery Note: ${delivery.suratJalan}) was cancelled by the supplier. PO quantities restored.`,
     );
 
     revalidatePath("/supplier");
@@ -124,6 +124,6 @@ export async function cancelDelivery(
     return { success: true };
   } catch (err: any) {
     console.error("Error cancelling delivery:", err);
-    return { error: err?.message || "Gagal membatalkan delivery." };
+    return { error: err?.message || "Failed to cancel delivery." };
   }
 }

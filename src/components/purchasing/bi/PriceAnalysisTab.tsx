@@ -61,27 +61,27 @@ export function PriceAnalysisTab({
 
   const changeColor =
     !summary || summary.changePercent === 0
-      ? "text-slate-700 bg-slate-100"
+      ? "text-muted-foreground bg-muted"
       : summary.changePercent > 0
-      ? "text-red-700 bg-red-50"
-      : "text-emerald-700 bg-emerald-50";
+      ? "text-red-700 bg-red-500/15 dark:text-red-400"
+      : "text-emerald-700 bg-emerald-500/15 dark:text-emerald-400";
 
   return (
     <div className="space-y-6">
       {/* Grafik #1: Kenaikan Harga per Barang */}
       <div ref={chartSectionRef}>
         <Card bodyClassName="!p-5">
-          <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D97706]/10 text-[#D97706]">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
                 <TrendingUp className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Grafik Kenaikan Harga per Barang
+                <h2 className="text-base font-bold text-foreground">
+                  Item Price Trend Chart
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Berdasarkan harga satuan aktual di PO per tanggal terbit, dipisah per supplier
+                <p className="text-xs text-muted-foreground">
+                  Based on actual PO unit prices by issue date, split by supplier
                 </p>
               </div>
             </div>
@@ -89,11 +89,11 @@ export function PriceAnalysisTab({
             {/* Searchable Item Picker */}
             <div className="relative w-full lg:w-96">
               <label htmlFor="bi-item-search" className="sr-only">
-                Cari dan pilih barang
+                Search and select an item
               </label>
               <div className="relative flex items-center">
                 <Search
-                  className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400"
+                  className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <input
@@ -114,13 +114,13 @@ export function PriceAnalysisTab({
                     setSearchQuery(e.target.value);
                     setDropdownOpen(true);
                   }}
-                  placeholder="Cari kode atau nama barang..."
-                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#14213D] focus:outline-none focus:ring-2 focus:ring-[#14213D]/15"
+                  placeholder="Search item code or name..."
+                  className="w-full rounded-lg border border-input bg-background py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20"
                 />
                 {(dropdownOpen || selectedItemId) && (
                   <button
                     type="button"
-                    aria-label="Tutup atau reset pencarian barang"
+                    aria-label="Close or reset item search"
                     onClick={() => {
                       if (dropdownOpen) {
                         setDropdownOpen(false);
@@ -129,7 +129,7 @@ export function PriceAnalysisTab({
                         onSelectItem("");
                       }
                     }}
-                    className="absolute right-2 cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="absolute right-2 cursor-pointer rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -142,10 +142,10 @@ export function PriceAnalysisTab({
                     className="fixed inset-0 z-20"
                     onClick={() => setDropdownOpen(false)}
                   />
-                  <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                  <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground py-1 shadow-lg">
                     {filteredItems.length === 0 ? (
-                      <div className="px-3 py-4 text-center text-xs text-slate-400">
-                        Barang tidak ditemukan
+                      <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                        No items found
                       </div>
                     ) : (
                       filteredItems.map((it) => {
@@ -155,17 +155,17 @@ export function PriceAnalysisTab({
                             key={it.id}
                             type="button"
                             onClick={() => handlePickItem(it.id)}
-                            className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-slate-50 ${
-                              isPicked ? "bg-amber-50 font-semibold text-[#14213D]" : "text-slate-700"
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-muted/60 ${
+                              isPicked ? "bg-amber-500/15 font-semibold text-foreground" : "text-foreground/90"
                             }`}
                           >
                             <div className="min-w-0">
                               <div className="truncate font-medium">{it.name}</div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-muted-foreground">
                                 {it.code} {it.unit ? `: ${it.unit}` : ""}
                               </div>
                             </div>
-                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                               {it.poCount} PO
                             </span>
                           </button>
@@ -181,20 +181,20 @@ export function PriceAnalysisTab({
           {/* Summary Strip */}
           {summary && activeItem ? (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Harga Awal Rentang</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-900">
+              <div className="rounded-lg border border-border bg-muted/40 p-3">
+                <div className="text-[11px] font-medium text-muted-foreground">Period Start Price</div>
+                <div className="mt-0.5 text-sm font-bold text-foreground">
                   {formatMoney(summary.startPrice, currency)}
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Harga Terakhir</div>
-                <div className="mt-0.5 text-sm font-bold text-slate-900">
+              <div className="rounded-lg border border-border bg-muted/40 p-3">
+                <div className="text-[11px] font-medium text-muted-foreground">Latest Price</div>
+                <div className="mt-0.5 text-sm font-bold text-foreground">
                   {formatMoney(summary.endPrice, currency)}
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
-                <div className="text-[11px] font-medium text-slate-500">Perubahan Harga</div>
+              <div className="rounded-lg border border-border bg-muted/40 p-3">
+                <div className="text-[11px] font-medium text-muted-foreground">Price Change</div>
                 <div className="mt-0.5 flex items-center gap-1.5">
                   <span
                     className={`inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 text-xs font-bold ${changeColor}`}
@@ -209,18 +209,18 @@ export function PriceAnalysisTab({
                     {summary.changePercent > 0 ? "+" : ""}
                     {summary.changePercent}%
                   </span>
-                  <span className="truncate text-[11px] text-slate-500">
+                  <span className="truncate text-[11px] text-muted-foreground">
                     ({summary.changeAmount >= 0 ? "+" : ""}
                     {formatMoney(summary.changeAmount, currency)})
                   </span>
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
-                <div className="text-[11px] font-medium text-slate-500">
-                  Rentang Min / Max ({summary.pointCount} PO)
+              <div className="rounded-lg border border-border bg-muted/40 p-3">
+                <div className="text-[11px] font-medium text-muted-foreground">
+                  Min / Max Range ({summary.pointCount} POs)
                 </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-slate-800">
-                  {formatMoney(summary.minPrice, currency)} s/d{" "}
+                <div className="mt-0.5 truncate text-xs font-semibold text-foreground/90">
+                  {formatMoney(summary.minPrice, currency)} to{" "}
                   {formatMoney(summary.maxPrice, currency)}
                 </div>
               </div>
@@ -230,10 +230,10 @@ export function PriceAnalysisTab({
           {/* Line Chart */}
           <div className="mt-5">
             {points.length === 0 ? (
-              <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-slate-200 px-4 text-center text-sm text-slate-400">
+              <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-border px-4 text-center text-sm text-muted-foreground">
                 {activeItem
-                  ? `Belum ada transaksi PO dengan harga > 0 untuk "${activeItem.name}" pada rentang waktu ini.`
-                  : "Pilih barang di kanan atas untuk melihat pergerakan harga per supplier."}
+                  ? `No PO transactions with price > 0 for "${activeItem.name}" in this date range.`
+                  : "Select an item in the top right to view price trends by supplier."}
               </div>
             ) : (
               <div className="h-80 w-full min-w-0">
@@ -242,11 +242,11 @@ export function PriceAnalysisTab({
                     data={points}
                     margin={{ top: 12, right: 20, left: 10, bottom: 8 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: "#64748B" }}
-                      axisLine={{ stroke: "#CBD5E1" }}
+                      tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
@@ -255,7 +255,7 @@ export function PriceAnalysisTab({
                           ? Number(v).toLocaleString("id-ID")
                           : formatMoney(Number(v), currency)
                       }
-                      tick={{ fontSize: 11, fill: "#64748B" }}
+                      tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                       axisLine={false}
                       tickLine={false}
                       width={78}
@@ -271,23 +271,23 @@ export function PriceAnalysisTab({
                           qty: number;
                         };
                         return (
-                          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-                            <div className="font-bold text-slate-900">{pt.poNumber}</div>
-                            <div className="text-[11px] text-slate-500">
+                          <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                            <div className="font-bold text-foreground">{pt.poNumber}</div>
+                            <div className="text-[11px] text-muted-foreground">
                               {formatDateOnly(pt.dateIso)}
                             </div>
-                            <div className="mt-1 text-slate-700">
+                            <div className="mt-1 text-foreground/90">
                               Supplier: <span className="font-semibold">{pt.supplierName}</span>
                             </div>
-                            <div className="text-slate-900">
-                              Harga:{" "}
+                            <div className="text-foreground">
+                              Price:{" "}
                               <span className="font-bold">
                                 {formatMoney(pt.unitPrice, currency)}
                               </span>{" "}
                               {activeItem?.unit ? `/ ${activeItem.unit}` : ""}
                             </div>
-                            <div className="text-slate-500">
-                              Qty PO: {Number(pt.qty).toLocaleString("id-ID")}
+                            <div className="text-muted-foreground">
+                              PO Qty: {Number(pt.qty).toLocaleString("id-ID")}
                             </div>
                           </div>
                         );
@@ -303,7 +303,7 @@ export function PriceAnalysisTab({
                         stroke={sup.color}
                         strokeWidth={2.5}
                         connectNulls
-                        dot={{ r: 4, fill: sup.color, stroke: "#FFFFFF", strokeWidth: 1.5 }}
+                        dot={{ r: 4, fill: sup.color, stroke: "var(--background)", strokeWidth: 1.5 }}
                         activeDot={{ r: 6 }}
                       />
                     ))}
@@ -317,41 +317,41 @@ export function PriceAnalysisTab({
 
       {/* Price Variance Alert Table */}
       <Card bodyClassName="!p-0">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-base font-bold text-slate-900">
-            Top Barang Kenaikan Harga Tertinggi (Price Variance Alert)
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="text-base font-bold text-foreground">
+            Top Price Increases (Price Variance Alert)
           </h2>
-          <p className="text-xs text-slate-500">
-            Menampilkan barang dengan minimal 2 riwayat pembelian PO dalam rentang aktif. Klik baris untuk melihat grafik di atas.
+          <p className="text-xs text-muted-foreground">
+            Shows items with at least 2 PO purchases in the active range. Click a row to view the chart above.
           </p>
         </div>
 
         {data.priceAlerts.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-400">
-            Belum ada barang dengan minimal 2 transaksi PO pada rentang filter ini.
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            No items with at least 2 PO transactions in this filter range.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs text-slate-700">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <table className="w-full border-collapse text-left text-xs text-foreground">
+              <thead className="border-b border-border bg-muted/50 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Barang</th>
-                  <th className="px-4 py-3 text-right">Harga Awal</th>
-                  <th className="px-4 py-3 text-right">Harga Akhir</th>
-                  <th className="px-4 py-3 text-right">Selisih</th>
-                  <th className="px-4 py-3 text-right">Perubahan</th>
-                  <th className="px-4 py-3 text-center">Frekuensi</th>
+                  <th className="px-4 py-3">Item</th>
+                  <th className="px-4 py-3 text-right">Start Price</th>
+                  <th className="px-4 py-3 text-right">Latest Price</th>
+                  <th className="px-4 py-3 text-right">Variance</th>
+                  <th className="px-4 py-3 text-right">Change</th>
+                  <th className="px-4 py-3 text-center">Frequency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {data.priceAlerts.map((alert) => {
                   const isActive = alert.itemId === activeItem?.id;
                   const badgeTone =
                     alert.deltaPercent > 0
-                      ? "bg-red-50 text-red-700 border-red-200"
+                      ? "bg-red-500/15 text-red-700 border-red-500/30 dark:text-red-400"
                       : alert.deltaPercent < 0
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-slate-50 text-slate-600 border-slate-200";
+                      ? "bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400"
+                      : "bg-muted text-muted-foreground border-border";
                   return (
                     <tr
                       key={alert.itemId}
@@ -363,21 +363,21 @@ export function PriceAnalysisTab({
                         }
                       }}
                       tabIndex={0}
-                      className={`cursor-pointer transition-colors hover:bg-amber-50/40 focus-visible:bg-amber-50 focus-visible:outline-none ${
-                        isActive ? "bg-amber-50/70" : "bg-white"
+                      className={`cursor-pointer transition-colors hover:bg-amber-500/10 focus-visible:bg-amber-500/15 focus-visible:outline-none ${
+                        isActive ? "bg-amber-500/15" : "bg-card"
                       }`}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{alert.name}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {alert.code} : {formatDateOnly(alert.firstDate)} s/d{" "}
+                        <div className="font-semibold text-foreground">{alert.name}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {alert.code} : {formatDateOnly(alert.firstDate)} to{" "}
                           {formatDateOnly(alert.latestDate)}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right font-medium">
                         {formatMoney(alert.firstPrice, alert.currency)}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">
+                      <td className="px-4 py-3 text-right font-bold text-foreground">
                         {formatMoney(alert.latestPrice, alert.currency)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -392,7 +392,7 @@ export function PriceAnalysisTab({
                           {alert.deltaPercent}%
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-center text-slate-500">
+                      <td className="px-4 py-3 text-center text-muted-foreground">
                         {alert.pointCount} PO ({alert.supplierCount} Sup)
                       </td>
                     </tr>

@@ -37,6 +37,8 @@ export async function GET() {
         isActive: u.isActive,
         approvalLevel: u.approvalLevel,
         signatureImage: u.signatureImage,
+        mfaEnabled: u.mfaEnabled,
+        mfaRequired: u.mfaRequired,
         createdAt: u.createdAt,
       }))
     );
@@ -54,11 +56,11 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { username, name, email, password, roleName, supplierId, warehouseId, departments } = body;
+    const { username, name, email, password, roleName, supplierId, warehouseId, departments, mfaRequired } = body;
 
     if (!username || !name || !password || !roleName) {
       return NextResponse.json(
-        { error: "Username, Nama, Password, dan Role wajib diisi" },
+        { error: "Username, Name, Password, and Role are required" },
         { status: 400 }
       );
     }
@@ -66,13 +68,13 @@ export async function POST(req: NextRequest) {
     // Check username uniqueness
     const existing = await prisma.user.findUnique({ where: { username: username.trim() } });
     if (existing) {
-      return NextResponse.json({ error: `Username '${username}' sudah digunakan` }, { status: 400 });
+      return NextResponse.json({ error: `Username '${username}' is already taken` }, { status: 400 });
     }
 
     // Resolve roleId from RoleName
     const role = await prisma.role.findFirst({ where: { name: roleName } });
     if (!role) {
-      return NextResponse.json({ error: `Role '${roleName}' tidak ditemukan` }, { status: 400 });
+      return NextResponse.json({ error: `Role '${roleName}' not found` }, { status: 400 });
     }
 
     const hashed = await hash(password, 10);
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest) {
         supplierId: roleName === "SUPPLIER" ? (supplierId || null) : null,
         warehouseId: roleName === "WAREHOUSE" ? (warehouseId || null) : null,
         departments: Array.isArray(departments) ? departments : [],
+        mfaRequired: Boolean(mfaRequired),
         isActive: true,
       },
     });
@@ -96,7 +99,7 @@ export async function POST(req: NextRequest) {
       "CREATE_USER",
       "User",
       created.id,
-      `Tambah User ${created.username} (${roleName})`
+      `Create User ${created.username} (${roleName})`
     );
 
     return NextResponse.json({ success: true, id: created.id });
@@ -114,10 +117,10 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, username, name, email, password, roleName, supplierId, warehouseId, departments, isActive, approvalLevel, signatureImage } = body;
+    const { id, username, name, email, password, roleName, supplierId, warehouseId, departments, isActive, approvalLevel, signatureImage, mfaRequired } = body;
 
     if (!id || !username || !name || !roleName) {
-      return NextResponse.json({ error: "Data user tidak lengkap" }, { status: 400 });
+      return NextResponse.json({ error: "Incomplete user data" }, { status: 400 });
     }
 
     // Check username uniqueness excluding self
@@ -125,13 +128,13 @@ export async function PUT(req: NextRequest) {
       where: { username: username.trim(), NOT: { id } },
     });
     if (existing) {
-      return NextResponse.json({ error: `Username '${username}' sudah digunakan` }, { status: 400 });
+      return NextResponse.json({ error: `Username '${username}' is already taken` }, { status: 400 });
     }
 
     // Prevent editing self role/active state? Allow for flexibility.
     const role = await prisma.role.findFirst({ where: { name: roleName } });
     if (!role) {
-      return NextResponse.json({ error: `Role '${roleName}' tidak ditemukan` }, { status: 400 });
+      return NextResponse.json({ error: `Role '${roleName}' not found` }, { status: 400 });
     }
 
     const updateData: any = {
@@ -145,6 +148,7 @@ export async function PUT(req: NextRequest) {
       isActive: Boolean(isActive),
       ...(approvalLevel !== undefined ? { approvalLevel: Number(approvalLevel) } : {}),
       ...(signatureImage !== undefined ? { signatureImage: signatureImage || null } : {}),
+      ...(mfaRequired !== undefined ? { mfaRequired: Boolean(mfaRequired) } : {}),
     };
 
     if (password && password.trim() !== "") {
@@ -167,6 +171,55 @@ export async function PUT(req: NextRequest) {
   }
 }
 
+// PATCH /api/master/users - admin MFA reset
+export async function PATCH(req: NextRequest) {
+  try {
+    const { user } = await getSessionUser();
+    if (!user || user.role !== "PURCHASING") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { id, action } = body as { id?: string; action?: string };
+
+    if (!id || action !== "reset_mfa") {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, username: true },
+    });
+    if (!target) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    await prisma.user.update({
+      where: { id },
+      data: {
+        mfaEnabled: false,
+        mfaSecret: null,
+        mfaRecoveryCodes: [],
+      },
+    });
+
+    await writeAuditLog(
+      user,
+      "RESET_USER_MFA",
+      "User",
+      target.id,
+      `Reset 2FA for user ${target.username}`
+    );
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Failed to reset 2FA" },
+      { status: 500 }
+    );
+  }
+}
+
 // DELETE /api/master/users?id=...
 export async function DELETE(req: NextRequest) {
   try {
@@ -181,7 +234,7 @@ export async function DELETE(req: NextRequest) {
 
     // Prevent self-delete
     if (id === user.id) {
-      return NextResponse.json({ error: "Tidak dapat menghapus akun sendiri" }, { status: 400 });
+      return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
     }
 
     const deleted = await prisma.user.delete({ where: { id } });
@@ -190,11 +243,11 @@ export async function DELETE(req: NextRequest) {
       "DELETE_USER",
       "User",
       id,
-      `Hapus User ${deleted.username}`
+      `Delete User ${deleted.username}`
     );
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Gagal menghapus user" }, { status: 500 });
+    return NextResponse.json({ error: err.message || "Failed to delete user" }, { status: 500 });
   }
 }

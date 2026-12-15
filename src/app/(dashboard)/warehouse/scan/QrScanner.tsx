@@ -104,7 +104,7 @@ export default function QrScanner({
 
       const container = document.getElementById(SCANNER_ID);
       if (!container) {
-        throw new Error("Wadah kamera tidak ditemukan di layar.");
+        throw new Error("Camera container not found on screen.");
       }
 
       const scanner = new Html5Qrcode(SCANNER_ID);
@@ -162,8 +162,8 @@ export default function QrScanner({
         setScanning(false);
         setError(
           err?.message?.includes("Permission") || err?.name === "NotAllowedError"
-            ? "Izin kamera ditolak oleh browser. Mohon izinkan akses kamera di pengaturan browser Anda."
-            : "Gagal menghubungkan ke kamera. Pastikan kamera tidak sedang digunakan aplikasi lain atau gunakan input manual di bawah."
+            ? "Camera permission denied by your browser. Please allow camera access in your browser settings."
+            : "Failed to connect to the camera. Make sure no other app is using it or use manual input below."
         );
       }
     }
@@ -196,10 +196,10 @@ export default function QrScanner({
               <ScanLine className="w-8 h-8 stroke-[1.8]" />
             </div>
             <h3 className="text-base font-bold text-white mb-1">
-              Pemindai QR Surat Jalan
+              Delivery Note QR Scanner
             </h3>
             <p className="text-xs text-slate-400 max-w-xs mb-5 leading-relaxed">
-              Arahkan kamera ke QR Code Surat Jalan pengiriman dari supplier untuk memeriksa dan menerima barang.
+              Point your camera at the supplier&apos;s Delivery Note QR code to inspect and receive goods.
             </p>
             <button
               type="button"
@@ -207,7 +207,7 @@ export default function QrScanner({
               className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-6 py-2.5 rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
             >
               <Camera className="w-4 h-4" />
-              <span>Aktifkan Kamera</span>
+              <span>Enable Camera</span>
             </button>
           </div>
         )}
@@ -216,8 +216,8 @@ export default function QrScanner({
         {starting && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/90 text-white p-4">
             <Loader2 className="w-8 h-8 text-blue-500 animate-spin mb-3" />
-            <p className="text-sm font-semibold">Menghubungkan ke kamera...</p>
-            <p className="text-xs text-slate-400 mt-1">Mohon berikan izin jika diminta browser</p>
+            <p className="text-sm font-semibold">Connecting to camera...</p>
+            <p className="text-xs text-slate-400 mt-1">Please grant permission if prompted by your browser</p>
           </div>
         )}
 
@@ -226,7 +226,7 @@ export default function QrScanner({
           <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 bg-slate-950/70 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-white">
             <div className="flex items-center gap-2 text-xs font-medium">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span className="hidden sm:inline">Kamera Aktif</span>
+              <span className="hidden sm:inline">Camera Active</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -238,7 +238,7 @@ export default function QrScanner({
                 >
                   {cameras.map((c, i) => (
                     <option key={c.id} value={c.id}>
-                      {c.label || `Kamera ${i + 1}`}
+                      {c.label || `Camera ${i + 1}`}
                     </option>
                   ))}
                 </select>
@@ -265,11 +265,11 @@ export default function QrScanner({
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs text-emerald-700 font-semibold">QR Surat Jalan Terdeteksi:</div>
+              <div className="text-xs text-emerald-700 font-semibold">Delivery Note QR Detected:</div>
               <div className="text-base font-black text-emerald-900 font-mono tracking-wide">
                 {detectedValue}
               </div>
-              <div className="text-[11px] text-emerald-600">Nilai telah diisi otomatis ke kotak input di bawah.</div>
+              <div className="text-[11px] text-emerald-600">Value has been filled automatically into the input box below.</div>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -278,7 +278,7 @@ export default function QrScanner({
               onClick={() => onResult(manual.trim() || detectedValue)}
               className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Lanjutkan Terima Barang</span>
+              <span>Proceed to Receive Goods</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -289,7 +289,7 @@ export default function QrScanner({
               }}
               className="text-emerald-700 hover:bg-emerald-100 text-xs font-semibold px-3 py-2 rounded-xl transition-colors cursor-pointer"
             >
-              Scan Ulang
+              Scan Again
             </button>
           </div>
         </div>
@@ -306,7 +306,7 @@ export default function QrScanner({
       {/* Divider */}
       <div className="flex items-center gap-3 text-xs text-slate-400 my-2">
         <span className="h-px flex-1 bg-slate-200" />
-        <span>atau periksa / ubah nomor surat jalan di bawah</span>
+        <span>or review / enter the delivery number below</span>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
 
@@ -316,7 +316,7 @@ export default function QrScanner({
           <input
             value={manual}
             onChange={(e) => setManual(e.target.value)}
-            placeholder="Contoh: DLV000245 atau SJ-2026-001"
+            placeholder="Example: DLV000245 or SJ-2026-001"
             className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 placeholder:text-slate-400 font-medium"
           />
         </div>
@@ -326,7 +326,7 @@ export default function QrScanner({
           className="bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed shadow-xs"
         >
           <QrCode className="w-4 h-4" />
-          <span>Cari</span>
+          <span>Search</span>
         </button>
       </form>
 

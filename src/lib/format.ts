@@ -65,6 +65,54 @@ export function resolvePoCurrency(po: {
   return { code: "IDR", symbol: "Rp", isForeign: false };
 }
 
+export function formatAccountingNumber(
+  n: number | string | { toString(): string } | null | undefined,
+  maxFractionDigits = 2
+): string {
+  if (n == null || n === "") return "-";
+  const num = Number(n);
+  if (isNaN(num)) return "-";
+  const safe = Math.abs(num) < 1e-9 ? 0 : num;
+  return new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxFractionDigits,
+  }).format(safe);
+}
+
+export function formatAccountingInputValue(
+  raw: number | string | null | undefined
+): string {
+  if (raw === "" || raw === null || raw === undefined) return "";
+  const str = String(raw).trim();
+  if (!str) return "";
+  const dotIdx = str.indexOf(".");
+  const rawInt = dotIdx === -1 ? str : str.slice(0, dotIdx);
+  const rawDec = dotIdx === -1 ? undefined : str.slice(dotIdx + 1);
+  const intDigits = rawInt.replace(/\D/g, "");
+  const normalizedInt = intDigits.replace(/^0+(?=\d)/, "");
+  const formattedInt = (normalizedInt || (rawDec !== undefined ? "0" : "")).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    "."
+  );
+  if (rawDec !== undefined) {
+    return `${formattedInt},${rawDec.replace(/\D/g, "")}`;
+  }
+  return formattedInt;
+}
+
+export function parseAccountingInput(displayInput: string): string {
+  if (!displayInput) return "";
+  const cleaned = displayInput.replace(/\./g, "").replace(/[^0-9,]/g, "");
+  if (!cleaned) return "";
+  const commaIdx = cleaned.indexOf(",");
+  if (commaIdx === -1) {
+    return cleaned;
+  }
+  const intPart = cleaned.slice(0, commaIdx);
+  const decPart = cleaned.slice(commaIdx + 1).replace(/,/g, "");
+  return `${intPart || "0"}.${decPart}`;
+}
+
 export function formatMoney(
   n: number | { toString(): string } | null | undefined,
   currencyCode: "IDR" | "JPY" | "USD" = "IDR"
@@ -73,36 +121,17 @@ export function formatMoney(
   const num = Number(n);
   if (isNaN(num)) return "-";
 
+  const formatted = formatAccountingNumber(num, 2);
+
   if (currencyCode === "JPY") {
-    // Yen: jika bilangan bulat atau rounded integer, TIDAK pakai desimal (.00). Contoh: ¥ 3,966,000 bukan ¥ 3,966,000.00
-    const cleanAmount = Math.round(num * 10000) / 10000;
-    const isWhole = Math.abs(cleanAmount - Math.round(cleanAmount)) < 0.0001;
-    if (isWhole) {
-      return `¥ ${new Intl.NumberFormat("en-US", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(Math.round(cleanAmount))}`;
-    }
-    return `¥ ${new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(cleanAmount)}`;
+    return `¥ ${formatted}`;
   }
 
   if (currencyCode === "USD") {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(num);
+    return `$ ${formatted}`;
   }
 
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(num);
+  return `Rp ${formatted}`;
 }
 
 export function formatCompactRupiah(value: number | null | undefined): string {
@@ -131,15 +160,15 @@ export function formatCompactCurrency(
   const num = Number(value);
   const abs = Math.abs(num);
   if (abs >= 1_000_000_000) {
-    return `${symbol}${(num / 1_000_000_000).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}B`;
+    return `${symbol}${(num / 1_000_000_000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}B`;
   }
   if (abs >= 1_000_000) {
-    return `${symbol}${(num / 1_000_000).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}M`;
+    return `${symbol}${(num / 1_000_000).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}M`;
   }
   if (abs >= 1_000) {
-    return `${symbol}${(num / 1_000).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1 })}K`;
+    return `${symbol}${(num / 1_000).toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 1 })}K`;
   }
-  return `${symbol}${num.toLocaleString("en-US", { maximumFractionDigits: currencyCode === "JPY" ? 0 : 2 })}`;
+  return `${symbol}${num.toLocaleString("id-ID", { maximumFractionDigits: 2 })}`;
 }
 
 export const PO_STATUS_LABEL: Record<string, string> = {

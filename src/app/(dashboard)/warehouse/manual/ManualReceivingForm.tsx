@@ -79,7 +79,7 @@ export default function ManualReceivingForm({
       .map((r) => ({ itemId: r.itemId, qtyOrdered: detailOf(r.itemId)?.qty ?? 0, qtyReceived: Number(r.qty) }));
 
     if (!payload.length) {
-      setError("Isi minimal satu item dengan qty lebih dari 0.");
+      setError("Enter a quantity greater than 0 for at least one item.");
       setSubmitting(false);
       return;
     }
@@ -108,12 +108,12 @@ export default function ManualReceivingForm({
             options={pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.supplierName}` }))}
             value={poId}
             onChange={selectPO}
-            placeholder="Pilih Purchase Order..."
-            searchPlaceholder="Cari nomor PO atau supplier..."
+            placeholder="Select Purchase Order..."
+            searchPlaceholder="Search PO number or supplier..."
           />
         </div>
         <label className="form-group">
-          <span className="form-label">No. Surat Jalan</span>
+          <span className="form-label">Delivery Note No.</span>
           <input
             value={suratJalan}
             onChange={(e) => setSuratJalan(e.target.value)}
@@ -123,7 +123,7 @@ export default function ManualReceivingForm({
           />
         </label>
         <label className="form-group">
-          <span className="form-label">Tanggal Kirim</span>
+          <span className="form-label">Ship Date</span>
           <input
             type="date"
             value={shipDate}
@@ -136,13 +136,13 @@ export default function ManualReceivingForm({
 
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-800">Item Diterima</h3>
+          <h3 className="text-sm font-semibold text-slate-800">Received Items</h3>
           <button
             type="button"
             onClick={addRow}
             className="btn btn-light btn-sm"
           >
-            <Plus className="h-3.5 w-3.5" /> Tambah Item
+            <Plus className="h-3.5 w-3.5" /> Add Item
           </button>
         </div>
         <div className="space-y-2">
@@ -154,12 +154,12 @@ export default function ManualReceivingForm({
                   <SearchableSelect
                     options={(selectedPO?.details ?? []).map((d) => ({
                       value: d.itemId,
-                      label: `${d.itemCode} — ${d.itemName} (sisa: ${d.pkgOutstanding} ${d.packageUnit || "kemasan"})`,
+                      label: `${d.itemCode} — ${d.itemName} (remaining: ${d.pkgOutstanding} ${d.packageUnit || "packages"})`,
                     }))}
                     value={row.itemId}
                     onChange={(val) => updateRow(i, "itemId", val)}
-                    placeholder="Pilih item..."
-                    searchPlaceholder="Cari kode/nama item..."
+                    placeholder="Select item..."
+                    searchPlaceholder="Search item code/name..."
                   />
                 </div>
                 <div className="col-span-3 flex items-center gap-1">
@@ -202,7 +202,7 @@ export default function ManualReceivingForm({
           disabled={submitting || !selectedPO}
           className="btn btn-success"
         >
-          {submitting ? "Menyimpan..." : "Konfirmasi Receiving Manual"}
+          {submitting ? "Saving..." : "Confirm Manual Receiving"}
         </button>
       </div>
     </form>
